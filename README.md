@@ -1,0 +1,29 @@
+# Find Players — Backend
+
+API em Go para organização de partidas de beach tennis. Arquitetura Ports and Adapters.
+
+## Estrutura
+
+```
+cmd/api/              composition root (monta dependências e sobe o servidor)
+internal/
+  config/             leitura de variáveis de ambiente
+  domain/             entidades e regras de negócio (sem dependências externas)
+  ports/              interfaces (repositórios, serviços externos)
+  app/                casos de uso
+  adapters/
+    http/             handlers, rotas, middlewares
+    postgres/         implementação dos repositórios
+migrations/           migrações SQL (golang-migrate)
+```
+
+## Rodando
+
+```bash
+cp .env.example .env     # opcional, os valores padrão já funcionam
+make up                  # sobe Postgres, aplica migrações e sobe a API
+curl localhost:8080/health
+```
+
+Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
+`make run-local` (API fora do Docker, banco no Docker).
