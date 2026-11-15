@@ -599,3 +599,25 @@ func TestDeleteAccount_CancelsCreatedAndLeavesJoined(t *testing.T) {
 		t.Errorf("mudanças publicadas: %v", f.pub.types())
 	}
 }
+
+func TestWaitlistJoinLeave_PublishesForRealtime(t *testing.T) {
+	f := newEventFixture()
+	ctx := context.Background()
+	creator, w := f.addUser(domain.GenderMasculino), f.addUser(domain.GenderMasculino)
+	ev, _ := f.svc.Create(ctx, creator, eventInput(domain.EventLivre, 2), true)
+	_, _ = f.svc.Join(ctx, ev.ID, f.addUser(domain.GenderMasculino))
+
+	f.pub.changes = nil
+	if _, err := f.svc.JoinWaitlist(ctx, ev.ID, w); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.LeaveWaitlist(ctx, ev.ID, w); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(f.pub.types()); got != "[waitlist_joined waitlist_left]" {
+		t.Fatalf("mudanças: %s", got)
+	}
+	if f.pub.changes[0].Event.WaitlistCount != 1 || f.pub.changes[1].Event.WaitlistCount != 0 {
+		t.Errorf("contadores: %d, %d", f.pub.changes[0].Event.WaitlistCount, f.pub.changes[1].Event.WaitlistCount)
+	}
+}

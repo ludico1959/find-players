@@ -52,6 +52,7 @@ Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
 | POST | `/events/{id}/waitlist` | Bearer | entrar na lista de espera |
 | DELETE | `/events/{id}/waitlist/me` | Bearer | sair da lista de espera |
 | GET | `/me/events` | Bearer | eventos criados e inscritos |
+| GET | `/ws` | Bearer ou `?token=` | WebSocket: mudanças de eventos em tempo real (protocolo em docs/ROADMAP.md) |
 | PUT | `/me/push-tokens` | Bearer | registra token Expo do aparelho |
 | DELETE | `/me/push-tokens` | Bearer | remove token (logout) |
 

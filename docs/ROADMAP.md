@@ -9,8 +9,8 @@
 | 3 | Eventos e inscrições + regras de negócio + testes unitários | ✅ Concluída |
 | 4 | Notificações push (Expo Push) | ✅ Concluída |
 | 4.1 | Lista de espera, remoção de jogador, motivo de cancelamento, prazo de 2h, perfil e conta | ✅ Concluída |
-| 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ⏳ Próxima |
-| 6 | Documentação da API (OpenAPI/Swagger) | Pendente |
+| 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ✅ Concluída |
+| 6 | Documentação da API (OpenAPI/Swagger) | ⏳ Próxima |
 
 ## Valores de domínio
 
@@ -115,10 +115,39 @@ Regras:
 Arquitetura: `EventRepository.Mutate` trava o evento, carrega `domain.EventState` (evento + inscritos + fila) e aplica a
 `domain.Mutation` devolvida pelas regras do domínio — substituiu `Update/Register/Unregister`.
 
-## Fase 5 — Tempo real (WebSocket)
+## Fase 5 — Tempo real (WebSocket) ✅
 
-- Novo `ChangeHandler` (hub WebSocket) registrado no `AsyncPublisher`, sem alterar regras de negócio
-- App abre a conexão e recebe atualizações de vagas/status dos eventos exibidos
+Conexão: `GET /ws` com `Authorization: Bearer <jwt>` (React Native: `new WebSocket(url, null, {headers})`)
+ou `?token=<jwt>`.
+
+Cliente → servidor:
+```json
+{"type": "subscribe",   "event_ids": ["<uuid>", "..."]}   // eventos exibidos na tela (máx. 500)
+{"type": "subscribe",   "all": true}                       // tela do calendário: todas as mudanças
+{"type": "unsubscribe", "event_ids": ["..."]}              // ou {"all": true}
+```
+
+Servidor → cliente:
+```json
+{"type": "subscribed", "event_ids": [...], "all": false}
+{"type": "event_changed", "change": "player_joined", "actor_id": "...", "target_id": "...", "event": { ...mesmo formato da API... }}
+{"type": "error", "message": "..."}
+```
+
+`change`: `event_created`, `event_updated`, `event_cancelled`, `player_joined`, `player_left`, `player_removed`,
+`waitlist_joined`, `waitlist_left`, `waitlist_promoted`. O `event` não traz `is_registered`/`is_waitlisted`
+(dependem de quem consulta): o app compara `actor_id`/`target_id` com o próprio ID (ex.: `waitlist_promoted`
+com `actor_id` = eu → fui promovido).
+
+Arquitetura: `httpadapter.Hub` é mais um `ChangeHandler` do `AsyncPublisher` (ao lado do push). Uma mensagem é
+serializada uma vez e enviada a quem assina o evento. Ping a cada 30s; cliente lento (32 mensagens pendentes) é
+desconectado sem travar os demais; no desligamento, `srv.RegisterOnShutdown(hub.Close)` fecha as conexões com
+`GoingAway` (o app deve reconectar com backoff e recarregar a tela).
+
+Ferramenta de teste/demonstração: `go run ./cmd/wscat -token <jwt> [-events id1,id2] [-for 30s]`.
+
+Limitação: o hub vive na memória do processo — com várias instâncias da API seria preciso um barramento
+compartilhado (ex.: Postgres LISTEN/NOTIFY ou Redis pub/sub).
 
 ## Fase 6 — Documentação
 

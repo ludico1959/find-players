@@ -57,10 +57,11 @@ type eventResponse struct {
 	Status            string         `json:"status"`
 	CancelReason      *string        `json:"cancel_reason"`
 	WaitlistCount     int            `json:"waitlist_count"`
-	IsRegistered      bool           `json:"is_registered"`
-	IsWaitlisted      bool           `json:"is_waitlisted"`
-	CreatedAt         time.Time      `json:"created_at"`
-	UpdatedAt         time.Time      `json:"updated_at"`
+	// Dependem de quem consulta: sempre presentes na API REST, omitidos no WebSocket.
+	IsRegistered *bool     `json:"is_registered,omitempty"`
+	IsWaitlisted *bool     `json:"is_waitlisted,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 func toEventResponse(e domain.Event) eventResponse {
@@ -78,8 +79,8 @@ func toEventResponse(e domain.Event) eventResponse {
 		Status:          string(e.Status),
 		CancelReason:    e.CancelReason,
 		WaitlistCount:   e.WaitlistCount,
-		IsRegistered:    e.ViewerRegistered,
-		IsWaitlisted:    e.ViewerWaitlisted,
+		IsRegistered:    &e.ViewerRegistered,
+		IsWaitlisted:    &e.ViewerWaitlisted,
 		CreatedAt:       e.CreatedAt,
 		UpdatedAt:       e.UpdatedAt,
 	}
