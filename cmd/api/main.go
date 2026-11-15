@@ -68,11 +68,8 @@ func run(logger *slog.Logger) error {
 	defer publisher.Close() // roda depois do Shutdown do servidor: envia o que ficou na fila
 
 	eventService := app.NewEventService(events, users, publisher, time.Now)
-	authService, err := app.NewAuthService(
-		users,
-		security.NewBcryptHasher(0),
-		tokens,
-	)
+	hasher := security.NewBcryptHasher(0)
+	authService, err := app.NewAuthService(users, hasher, tokens)
 	if err != nil {
 		return err
 	}
@@ -80,11 +77,12 @@ func run(logger *slog.Logger) error {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpadapter.NewRouter(httpadapter.Deps{
-			DB:     pool,
-			Auth:   authService,
-			Events: eventService,
-			Push:   app.NewPushTokenService(pushTokens),
-			Logger: logger,
+			DB:      pool,
+			Auth:    authService,
+			Events:  eventService,
+			Push:    app.NewPushTokenService(pushTokens),
+			Account: app.NewAccountService(users, hasher, eventService),
+			Logger:  logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

@@ -138,7 +138,7 @@ func TestIntegration_ListFilters(t *testing.T) {
 	a := mk(0, domain.EventFeminino, domain.CategoryB)
 	b := mk(time.Hour, domain.EventLivre, domain.CategoryB)
 	c := mk(2*time.Hour, domain.EventFeminino, domain.CategoryD)
-	if err := svc.Cancel(ctx, c.ID, creator.ID); err != nil {
+	if err := svc.Cancel(ctx, c.ID, creator.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -164,4 +164,74 @@ func TestIntegration_ListFilters(t *testing.T) {
 	if got := list(domain.EventFilter{IncludeCancelled: true, Category: domain.CategoryD}); fmt.Sprint(got) != fmt.Sprint([]string{c.ID}) {
 		t.Errorf("filtro categoria + cancelados: %v", got)
 	}
+}
+
+func TestIntegration_WaitlistPromotionAndAccountDeletion(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	users := NewUserRepository(pool)
+	svc := app.NewEventService(NewEventRepository(pool), users, nil, time.Now)
+	acc := app.NewAccountService(users, plainHasher{}, svc)
+
+	org := createUser(t, users, domain.GenderMasculino)
+	p1 := createUser(t, users, domain.GenderMasculino)
+	w1 := createUser(t, users, domain.GenderMasculino)
+	w2 := createUser(t, users, domain.GenderMasculino)
+	_ = users.UpdatePassword(ctx, p1.ID, "senha-p1")
+
+	ev, err := svc.Create(ctx, org.ID, domain.EventInput{
+		StartsAt: time.Now().Add(24 * time.Hour), Category: domain.CategoryC,
+		Gender: domain.EventLivre, MaxPlayers: 2, Location: "Arena",
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Join(ctx, ev.ID, p1.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []domain.User{w1, w2} {
+		if _, err := svc.JoinWaitlist(ctx, ev.ID, w.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// p1 exclui a conta → sai do jogo → w1 (primeiro da fila) é promovido.
+	if err := acc.DeleteAccount(ctx, p1.ID, "senha-p1"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := svc.Get(ctx, ev.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range d.Participants {
+		names = append(names, p.UserID)
+	}
+	if fmt.Sprint(names) != fmt.Sprint([]string{org.ID, w1.ID}) {
+		t.Errorf("inscritos esperados [org w1], veio %v", names)
+	}
+	if len(d.Waitlist) != 1 || d.Waitlist[0].UserID != w2.ID {
+		t.Errorf("fila deveria ter só w2: %+v", d.Waitlist)
+	}
+
+	var name, email string
+	var deleted bool
+	_ = pool.QueryRow(ctx, `SELECT name, email, deleted_at IS NOT NULL FROM users WHERE id = $1`, p1.ID).Scan(&name, &email, &deleted)
+	if name != "Usuário removido" || !deleted || email == p1.Email {
+		t.Errorf("conta não anonimizada: %q %q %v", name, email, deleted)
+	}
+	if _, err := users.FindByEmail(ctx, p1.Email); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("email antigo não deveria mais achar a conta: %v", err)
+	}
+}
+
+// plainHasher compara senhas em texto puro (só para teste).
+type plainHasher struct{}
+
+func (plainHasher) Hash(p string) (string, error) { return p, nil }
+func (plainHasher) Compare(h, p string) error {
+	if h != p {
+		return errors.New("mismatch")
+	}
+	return nil
 }

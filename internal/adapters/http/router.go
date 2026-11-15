@@ -16,11 +16,12 @@ type Pinger interface {
 }
 
 type Deps struct {
-	DB     Pinger
-	Auth   *app.AuthService
-	Events *app.EventService
-	Push   *app.PushTokenService
-	Logger *slog.Logger
+	DB      Pinger
+	Auth    *app.AuthService
+	Events  *app.EventService
+	Push    *app.PushTokenService
+	Account *app.AccountService
+	Logger  *slog.Logger
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -41,11 +42,19 @@ func NewRouter(d Deps) http.Handler {
 	protected("DELETE /events/{id}", ev.cancel)
 	protected("POST /events/{id}/registrations", ev.join)
 	protected("DELETE /events/{id}/registrations/me", ev.leave)
+	protected("DELETE /events/{id}/registrations/{userId}", ev.removePlayer)
+	protected("POST /events/{id}/waitlist", ev.joinWaitlist)
+	protected("DELETE /events/{id}/waitlist/me", ev.leaveWaitlist)
 	protected("GET /me/events", ev.myEvents)
 
 	push := pushHandlers{tokens: d.Push}
 	protected("PUT /me/push-tokens", push.register)
 	protected("DELETE /me/push-tokens", push.unregister)
+
+	acc := accountHandlers{accounts: d.Account}
+	protected("PATCH /me", acc.updateProfile)
+	protected("PUT /me/password", acc.changePassword)
+	protected("DELETE /me", acc.deleteAccount)
 
 	return logRequests(d.Logger, mux)
 }

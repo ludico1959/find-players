@@ -55,7 +55,10 @@ type eventResponse struct {
 	Location          string         `json:"location"`
 	Description       *string        `json:"description"`
 	Status            string         `json:"status"`
+	CancelReason      *string        `json:"cancel_reason"`
+	WaitlistCount     int            `json:"waitlist_count"`
 	IsRegistered      bool           `json:"is_registered"`
+	IsWaitlisted      bool           `json:"is_waitlisted"`
 	CreatedAt         time.Time      `json:"created_at"`
 	UpdatedAt         time.Time      `json:"updated_at"`
 }
@@ -73,7 +76,10 @@ func toEventResponse(e domain.Event) eventResponse {
 		Location:        e.Location,
 		Description:     e.Description,
 		Status:          string(e.Status),
+		CancelReason:    e.CancelReason,
+		WaitlistCount:   e.WaitlistCount,
 		IsRegistered:    e.ViewerRegistered,
+		IsWaitlisted:    e.ViewerWaitlisted,
 		CreatedAt:       e.CreatedAt,
 		UpdatedAt:       e.UpdatedAt,
 	}
@@ -105,9 +111,23 @@ type participantResponse struct {
 	RegisteredAt time.Time `json:"registered_at"`
 }
 
+type waitlistEntryResponse struct {
+	Position int       `json:"position"`
+	UserID   string    `json:"user_id"`
+	Name     string    `json:"name"`
+	Gender   string    `json:"gender"`
+	Category string    `json:"category"`
+	JoinedAt time.Time `json:"joined_at"`
+}
+
 type eventDetailsResponse struct {
 	eventResponse
-	Participants []participantResponse `json:"participants"`
+	Participants []participantResponse   `json:"participants"`
+	Waitlist     []waitlistEntryResponse `json:"waitlist"`
+}
+
+type cancelEventRequest struct {
+	Reason *string `json:"reason"`
 }
 
 type eventHandlers struct {
@@ -133,14 +153,15 @@ func (h eventHandlers) myEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	created, joined, err := h.events.MyEvents(r.Context(), userIDFrom(r.Context()), f)
+	my, err := h.events.MyEvents(r.Context(), userIDFrom(r.Context()), f)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"created": toEventResponses(created),
-		"joined":  toEventResponses(joined),
+		"created":    toEventResponses(my.Created),
+		"joined":     toEventResponses(my.Joined),
+		"waitlisted": toEventResponses(my.Waitlisted),
 	})
 }
 
@@ -174,7 +195,14 @@ func (h eventHandlers) get(w http.ResponseWriter, r *http.Request) {
 			Category: string(p.Category), RegisteredAt: p.RegisteredAt,
 		}
 	}
-	writeJSON(w, http.StatusOK, eventDetailsResponse{eventResponse: toEventResponse(d.Event), Participants: ps})
+	wl := make([]waitlistEntryResponse, len(d.Waitlist))
+	for i, e := range d.Waitlist {
+		wl[i] = waitlistEntryResponse{
+			Position: i + 1, UserID: e.UserID, Name: e.Name, Gender: string(e.Gender),
+			Category: string(e.Category), JoinedAt: e.JoinedAt,
+		}
+	}
+	writeJSON(w, http.StatusOK, eventDetailsResponse{eventResponse: toEventResponse(d.Event), Participants: ps, Waitlist: wl})
 }
 
 func (h eventHandlers) update(w http.ResponseWriter, r *http.Request) {
@@ -199,7 +227,11 @@ func (h eventHandlers) cancel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.events.Cancel(r.Context(), id, userIDFrom(r.Context())); err != nil {
+	var req cancelEventRequest // corpo opcional: {"reason": "choveu"}
+	if !decodeOptionalJSON(w, r, &req) {
+		return
+	}
+	if err := h.events.Cancel(r.Context(), id, userIDFrom(r.Context()), req.Reason); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -225,6 +257,49 @@ func (h eventHandlers) leave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.events.Leave(r.Context(), id, userIDFrom(r.Context())); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// removePlayer: DELETE /events/{id}/registrations/{userId} — só o organizador.
+func (h eventHandlers) removePlayer(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	target, ok := pathUUID(w, r, "userId")
+	if !ok {
+		return
+	}
+	ev, err := h.events.RemovePlayer(r.Context(), id, userIDFrom(r.Context()), target)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toEventResponse(ev))
+}
+
+func (h eventHandlers) joinWaitlist(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	ev, err := h.events.JoinWaitlist(r.Context(), id, userIDFrom(r.Context()))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toEventResponse(ev))
+}
+
+func (h eventHandlers) leaveWaitlist(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathUUID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := h.events.LeaveWaitlist(r.Context(), id, userIDFrom(r.Context())); err != nil {
 		writeError(w, r, err)
 		return
 	}

@@ -82,9 +82,18 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (AuthRe
 	return AuthResult{User: u, Token: token}, nil
 }
 
-// Authenticate valida o token e retorna o ID do usuário.
-func (s *AuthService) Authenticate(token string) (string, error) {
-	return s.tokens.Parse(token)
+// Authenticate valida o token e confirma que a conta ainda existe (não foi excluída).
+func (s *AuthService) Authenticate(ctx context.Context, token string) (string, error) {
+	id, err := s.tokens.Parse(token)
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.users.FindByID(ctx, id); errors.Is(err, domain.ErrNotFound) {
+		return "", domain.ErrUnauthorized
+	} else if err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 func (s *AuthService) GetUser(ctx context.Context, id string) (domain.User, error) {

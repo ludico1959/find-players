@@ -25,20 +25,32 @@ func NewPushNotifier(tokens ports.PushTokenRepository, events ports.EventReposit
 	return &PushNotifier{tokens: tokens, events: events, sender: sender, loc: loc}
 }
 
+// notice é uma mensagem para um grupo de usuários (ou tokens já resolvidos).
+type notice struct {
+	tokens []string
+	title  string
+	body   string
+}
+
 func (n *PushNotifier) Handle(ctx context.Context, c domain.EventChange) error {
-	recipients, title, body, err := n.plan(ctx, c)
-	if err != nil || len(recipients) == 0 {
+	notices, err := n.plan(ctx, c)
+	if err != nil {
 		return err
 	}
 
-	msgs := make([]domain.PushMessage, len(recipients))
-	for i, tok := range recipients {
-		msgs[i] = domain.PushMessage{
-			To:    tok,
-			Title: title,
-			Body:  body,
-			Data:  map[string]string{"type": string(c.Type), "event_id": c.Event.ID},
+	var msgs []domain.PushMessage
+	for _, nt := range notices {
+		for _, tok := range nt.tokens {
+			msgs = append(msgs, domain.PushMessage{
+				To:    tok,
+				Title: nt.title,
+				Body:  nt.body,
+				Data:  map[string]string{"type": string(c.Type), "event_id": c.Event.ID},
+			})
 		}
+	}
+	if len(msgs) == 0 {
+		return nil
 	}
 
 	invalid, err := n.sender.Send(ctx, msgs)
@@ -50,49 +62,91 @@ func (n *PushNotifier) Handle(ctx context.Context, c domain.EventChange) error {
 	return err
 }
 
-// plan retorna os tokens de destino e o texto da notificação.
-func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) (tokens []string, title, body string, err error) {
+// plan define quem recebe o quê para cada tipo de mudança.
+func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) ([]notice, error) {
 	ev := c.Event
 	when := n.formatWhen(ev.StartsAt)
+	var out []notice
 
+	// add resolve os tokens dos usuários e acrescenta a mensagem.
+	add := func(userIDs []string, title, body string) error {
+		if len(userIDs) == 0 {
+			return nil
+		}
+		toks, err := n.tokens.TokensForUsers(ctx, userIDs)
+		if err != nil {
+			return err
+		}
+		out = append(out, notice{tokens: toks, title: title, body: body})
+		return nil
+	}
+	// toCreator avisa o organizador, a menos que ele mesmo seja o autor da ação.
+	toCreator := func(title, body string) error {
+		if c.ActorID == ev.CreatorID {
+			return nil
+		}
+		return add([]string{ev.CreatorID}, title, body)
+	}
+
+	var err error
 	switch c.Type {
 	case domain.ChangeEventCreated:
-		tokens, err = n.tokens.TokensForAudience(ctx, ev.Audience())
-		title = fmt.Sprintf("Novo jogo %s · %s", ev.Category, genderLabel(ev.Gender))
-		body = fmt.Sprintf("%s em %s — %s", when, ev.Location, spotsLabel(ev.SpotsLeft()))
+		var toks []string
+		toks, err = n.tokens.TokensForAudience(ctx, ev.Audience())
+		out = append(out, notice{
+			tokens: toks,
+			title:  fmt.Sprintf("Novo jogo %s · %s", ev.Category, genderLabel(ev.Gender)),
+			body:   fmt.Sprintf("%s em %s — %s", when, ev.Location, spotsLabel(ev.SpotsLeft())),
+		})
 
-	case domain.ChangePlayerJoined, domain.ChangePlayerLeft:
-		if c.ActorID == ev.CreatorID {
-			return nil, "", "", nil // o criador não precisa ser avisado da própria ação
-		}
-		tokens, err = n.tokens.TokensForUsers(ctx, []string{ev.CreatorID})
-		switch {
-		case c.Type == domain.ChangePlayerLeft:
-			title = "Saída no seu jogo"
-			body = fmt.Sprintf("%s saiu do jogo de %s — %s", c.ActorName, when, spotsLabel(ev.SpotsLeft()))
-		case ev.SpotsLeft() == 0:
-			title = "Jogo completo!"
-			body = fmt.Sprintf("%s entrou e fechou o jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers)
-		default:
-			title = "Nova inscrição"
-			body = fmt.Sprintf("%s entrou no seu jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers)
-		}
-
-	case domain.ChangeEventUpdated, domain.ChangeEventCancelled:
-		var ids []string
-		ids, err = n.participantsExcept(ctx, ev.ID, c.ActorID)
-		if err == nil && len(ids) > 0 {
-			tokens, err = n.tokens.TokensForUsers(ctx, ids)
-		}
-		if c.Type == domain.ChangeEventCancelled {
-			title = "Jogo cancelado"
-			body = fmt.Sprintf("%s cancelou o jogo de %s em %s", c.ActorName, when, ev.Location)
+	case domain.ChangePlayerJoined:
+		if ev.SpotsLeft() == 0 {
+			err = toCreator("Jogo completo!", fmt.Sprintf("%s entrou e fechou o jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers))
 		} else {
-			title = "Jogo alterado"
-			body = fmt.Sprintf("Confira: agora é %s em %s", when, ev.Location)
+			err = toCreator("Nova inscrição", fmt.Sprintf("%s entrou no seu jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers))
+		}
+
+	case domain.ChangePlayerLeft:
+		err = toCreator("Saída no seu jogo", fmt.Sprintf("%s saiu do jogo de %s — %s", c.ActorName, when, spotsLabel(ev.SpotsLeft())))
+
+	case domain.ChangePlayerRemoved:
+		if c.TargetID == c.ActorID {
+			break // organizador removeu a si mesmo
+		}
+		err = add([]string{c.TargetID}, "Você foi removido de um jogo",
+			fmt.Sprintf("%s removeu você do jogo de %s em %s", c.ActorName, when, ev.Location))
+
+	case domain.ChangeWaitlistPromoted:
+		err = add([]string{c.ActorID}, "Abriu vaga! Você está no jogo",
+			fmt.Sprintf("Você saiu da lista de espera e está confirmado no jogo de %s em %s", when, ev.Location))
+		if err == nil {
+			err = toCreator("Nova inscrição", fmt.Sprintf("%s entrou pela lista de espera no jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers))
+		}
+
+	case domain.ChangeEventUpdated:
+		var ids []string
+		if ids, err = n.participantsExcept(ctx, ev.ID, c.ActorID); err == nil {
+			err = add(ids, "Jogo alterado", fmt.Sprintf("Confira: agora é %s em %s", when, ev.Location))
+		}
+
+	case domain.ChangeEventCancelled:
+		// Inscritos e lista de espera são avisados.
+		var ids []string
+		if ids, err = n.participantsExcept(ctx, ev.ID, c.ActorID); err == nil {
+			var wl []domain.WaitlistEntry
+			if wl, err = n.events.ListWaitlist(ctx, ev.ID); err == nil {
+				for _, w := range wl {
+					ids = append(ids, w.UserID)
+				}
+				body := fmt.Sprintf("%s cancelou o jogo de %s em %s", c.ActorName, when, ev.Location)
+				if ev.CancelReason != nil {
+					body += ". Motivo: " + *ev.CancelReason
+				}
+				err = add(ids, "Jogo cancelado", body)
+			}
 		}
 	}
-	return tokens, title, body, err
+	return out, err
 }
 
 func (n *PushNotifier) participantsExcept(ctx context.Context, eventID, exclude string) ([]string, error) {

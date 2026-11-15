@@ -51,6 +51,35 @@ func (r *fakeUserRepo) FindByID(_ context.Context, id string) (domain.User, erro
 	return u, nil
 }
 
+func (r *fakeUserRepo) Update(_ context.Context, u domain.User) error {
+	old, ok := r.byID[u.ID]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	old.Name, old.Gender, old.Category = u.Name, u.Gender, u.Category
+	r.byID[u.ID] = old
+	return nil
+}
+
+func (r *fakeUserRepo) UpdatePassword(_ context.Context, id, hash string) error {
+	u, ok := r.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	u.PasswordHash = hash
+	r.byID[id] = u
+	return nil
+}
+
+// Anonymize no fake simplesmente remove o usuário (FindByID passa a retornar ErrNotFound).
+func (r *fakeUserRepo) Anonymize(_ context.Context, id string) error {
+	if _, ok := r.byID[id]; !ok {
+		return domain.ErrNotFound
+	}
+	delete(r.byID, id)
+	return nil
+}
+
 type fakeHasher struct{ compareCalls int }
 
 func (h *fakeHasher) Hash(p string) (string, error) { return "hash:" + p, nil }
@@ -180,12 +209,20 @@ func TestLogin_UnknownEmail_SameErrorAndStillComparesHash(t *testing.T) {
 }
 
 func TestAuthenticate(t *testing.T) {
-	svc, _, _ := newService(t)
+	svc, repo, _ := newService(t)
+	ctx := context.Background()
+	reg, _ := svc.Register(ctx, registerInput())
 
-	if id, err := svc.Authenticate("token:user-1"); err != nil || id != "user-1" {
-		t.Errorf("esperava user-1, veio %q, %v", id, err)
+	if id, err := svc.Authenticate(ctx, reg.Token); err != nil || id != reg.User.ID {
+		t.Errorf("esperava %s, veio %q, %v", reg.User.ID, id, err)
 	}
-	if _, err := svc.Authenticate("lixo"); !errors.Is(err, domain.ErrUnauthorized) {
-		t.Errorf("esperava ErrUnauthorized, veio %v", err)
+	if _, err := svc.Authenticate(ctx, "lixo"); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("token inválido: esperava ErrUnauthorized, veio %v", err)
+	}
+
+	// Token ainda válido, mas a conta foi excluída.
+	_ = repo.Anonymize(ctx, reg.User.ID)
+	if _, err := svc.Authenticate(ctx, reg.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("conta excluída: esperava ErrUnauthorized, veio %v", err)
 	}
 }

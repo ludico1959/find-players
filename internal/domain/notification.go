@@ -13,6 +13,10 @@ const (
 	ChangeEventCancelled ChangeType = "event_cancelled"
 	ChangePlayerJoined   ChangeType = "player_joined"
 	ChangePlayerLeft     ChangeType = "player_left"
+	// O organizador removeu um jogador (Target).
+	ChangePlayerRemoved ChangeType = "player_removed"
+	// Abriu vaga e o jogador (Actor) saiu da lista de espera para o jogo.
+	ChangeWaitlistPromoted ChangeType = "waitlist_promoted"
 )
 
 // EventChange é publicado após uma alteração confirmada no banco. Consumidores
@@ -22,6 +26,9 @@ type EventChange struct {
 	Event     Event // estado do evento após a alteração
 	ActorID   string
 	ActorName string
+	// Jogador afetado pela ação de outro (ex.: removido pelo organizador).
+	TargetID   string
+	TargetName string
 }
 
 // PushMessage é uma notificação para um dispositivo.
