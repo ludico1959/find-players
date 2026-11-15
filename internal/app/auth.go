@@ -1,0 +1,92 @@
+// Package app contém os casos de uso, orquestrando domínio e portas.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"find-players/internal/domain"
+	"find-players/internal/ports"
+)
+
+type AuthService struct {
+	users  ports.UserRepository
+	hasher ports.PasswordHasher
+	tokens ports.TokenIssuer
+
+	// dummyHash é usado quando o email não existe, para que o tempo de resposta do login
+	// seja parecido nos dois casos e não revele quais emails estão cadastrados.
+	dummyHash string
+}
+
+func NewAuthService(users ports.UserRepository, hasher ports.PasswordHasher, tokens ports.TokenIssuer) (*AuthService, error) {
+	dummy, err := hasher.Hash("dummy-password-for-timing")
+	if err != nil {
+		return nil, fmt.Errorf("gerar hash fictício: %w", err)
+	}
+	return &AuthService{users: users, hasher: hasher, tokens: tokens, dummyHash: dummy}, nil
+}
+
+type AuthResult struct {
+	User  domain.User
+	Token string
+}
+
+func (s *AuthService) Register(ctx context.Context, in domain.NewUserInput) (AuthResult, error) {
+	if err := in.Validate(); err != nil {
+		return AuthResult{}, err
+	}
+
+	hash, err := s.hasher.Hash(in.Password)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("gerar hash da senha: %w", err)
+	}
+
+	u := domain.User{
+		Name:         in.Name,
+		Email:        in.Email,
+		PasswordHash: hash,
+		Gender:       in.Gender,
+		Category:     in.Category,
+	}
+	if err := s.users.Create(ctx, &u); err != nil {
+		return AuthResult{}, err
+	}
+
+	token, err := s.tokens.Issue(u.ID)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("emitir token: %w", err)
+	}
+	return AuthResult{User: u, Token: token}, nil
+}
+
+func (s *AuthService) Login(ctx context.Context, email, password string) (AuthResult, error) {
+	u, err := s.users.FindByEmail(ctx, domain.NormalizeEmail(email))
+	if errors.Is(err, domain.ErrNotFound) {
+		_ = s.hasher.Compare(s.dummyHash, password)
+		return AuthResult{}, domain.ErrInvalidCredentials
+	}
+	if err != nil {
+		return AuthResult{}, err
+	}
+
+	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
+		return AuthResult{}, domain.ErrInvalidCredentials
+	}
+
+	token, err := s.tokens.Issue(u.ID)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("emitir token: %w", err)
+	}
+	return AuthResult{User: u, Token: token}, nil
+}
+
+// Authenticate valida o token e retorna o ID do usuário.
+func (s *AuthService) Authenticate(token string) (string, error) {
+	return s.tokens.Parse(token)
+}
+
+func (s *AuthService) GetUser(ctx context.Context, id string) (domain.User, error) {
+	return s.users.FindByID(ctx, id)
+}

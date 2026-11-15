@@ -1,0 +1,191 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"find-players/internal/domain"
+)
+
+// --- fakes das portas (sem banco, sem bcrypt, sem JWT) ---
+
+type fakeUserRepo struct {
+	byID   map[string]domain.User
+	nextID int
+}
+
+func newFakeUserRepo() *fakeUserRepo {
+	return &fakeUserRepo{byID: map[string]domain.User{}}
+}
+
+func (r *fakeUserRepo) Create(_ context.Context, u *domain.User) error {
+	for _, existing := range r.byID {
+		if existing.Email == u.Email {
+			return domain.ErrEmailTaken
+		}
+	}
+	r.nextID++
+	u.ID = fmt.Sprintf("user-%d", r.nextID)
+	u.CreatedAt = time.Now()
+	r.byID[u.ID] = *u
+	return nil
+}
+
+func (r *fakeUserRepo) FindByEmail(_ context.Context, email string) (domain.User, error) {
+	for _, u := range r.byID {
+		if u.Email == email {
+			return u, nil
+		}
+	}
+	return domain.User{}, domain.ErrNotFound
+}
+
+func (r *fakeUserRepo) FindByID(_ context.Context, id string) (domain.User, error) {
+	u, ok := r.byID[id]
+	if !ok {
+		return domain.User{}, domain.ErrNotFound
+	}
+	return u, nil
+}
+
+type fakeHasher struct{ compareCalls int }
+
+func (h *fakeHasher) Hash(p string) (string, error) { return "hash:" + p, nil }
+func (h *fakeHasher) Compare(hash, p string) error {
+	h.compareCalls++
+	if hash != "hash:"+p {
+		return errors.New("mismatch")
+	}
+	return nil
+}
+
+type fakeTokens struct{}
+
+func (fakeTokens) Issue(id string) (string, error) { return "token:" + id, nil }
+func (fakeTokens) Parse(tok string) (string, error) {
+	if len(tok) > 6 && tok[:6] == "token:" {
+		return tok[6:], nil
+	}
+	return "", domain.ErrUnauthorized
+}
+
+func newService(t *testing.T) (*AuthService, *fakeUserRepo, *fakeHasher) {
+	t.Helper()
+	repo, hasher := newFakeUserRepo(), &fakeHasher{}
+	svc, err := NewAuthService(repo, hasher, fakeTokens{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, repo, hasher
+}
+
+func registerInput() domain.NewUserInput {
+	return domain.NewUserInput{
+		Name:     "Bruno",
+		Email:    "Bruno@Example.com",
+		Password: "senhaforte",
+		Gender:   domain.GenderMasculino,
+		Category: domain.CategoryB,
+	}
+}
+
+// --- testes ---
+
+func TestRegister_Success(t *testing.T) {
+	svc, repo, _ := newService(t)
+
+	res, err := svc.Register(context.Background(), registerInput())
+	if err != nil {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+	if res.User.ID == "" || res.Token != "token:"+res.User.ID {
+		t.Errorf("usuário/token inesperados: %+v", res)
+	}
+	stored := repo.byID[res.User.ID]
+	if stored.Email != "bruno@example.com" {
+		t.Errorf("email deveria ser salvo normalizado, veio %q", stored.Email)
+	}
+	if stored.PasswordHash != "hash:senhaforte" {
+		t.Errorf("senha deveria ser salva como hash, veio %q", stored.PasswordHash)
+	}
+}
+
+func TestRegister_InvalidInput_DoesNotPersist(t *testing.T) {
+	svc, repo, _ := newService(t)
+	in := registerInput()
+	in.Password = "123"
+
+	_, err := svc.Register(context.Background(), in)
+	var verr *domain.ValidationError
+	if !errors.As(err, &verr) {
+		t.Fatalf("esperava ValidationError, veio %v", err)
+	}
+	if len(repo.byID) != 0 {
+		t.Error("usuário inválido não deveria ser salvo")
+	}
+}
+
+func TestRegister_DuplicateEmail(t *testing.T) {
+	svc, _, _ := newService(t)
+	if _, err := svc.Register(context.Background(), registerInput()); err != nil {
+		t.Fatal(err)
+	}
+
+	in := registerInput()
+	in.Email = "  BRUNO@example.COM " // mesmo email com outra caixa/espaços
+	_, err := svc.Register(context.Background(), in)
+	if !errors.Is(err, domain.ErrEmailTaken) {
+		t.Fatalf("esperava ErrEmailTaken, veio %v", err)
+	}
+}
+
+func TestLogin(t *testing.T) {
+	svc, _, _ := newService(t)
+	reg, err := svc.Register(context.Background(), registerInput())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("sucesso com email em outra caixa", func(t *testing.T) {
+		res, err := svc.Login(context.Background(), " BRUNO@example.com", "senhaforte")
+		if err != nil {
+			t.Fatalf("erro inesperado: %v", err)
+		}
+		if res.User.ID != reg.User.ID {
+			t.Errorf("usuário errado: %s", res.User.ID)
+		}
+	})
+
+	t.Run("senha errada", func(t *testing.T) {
+		_, err := svc.Login(context.Background(), "bruno@example.com", "errada123")
+		if !errors.Is(err, domain.ErrInvalidCredentials) {
+			t.Fatalf("esperava ErrInvalidCredentials, veio %v", err)
+		}
+	})
+}
+
+func TestLogin_UnknownEmail_SameErrorAndStillComparesHash(t *testing.T) {
+	svc, _, hasher := newService(t)
+
+	_, err := svc.Login(context.Background(), "ninguem@example.com", "qualquer")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("esperava ErrInvalidCredentials, veio %v", err)
+	}
+	if hasher.compareCalls != 1 {
+		t.Errorf("deveria comparar com hash fictício para evitar ataque de tempo; chamadas: %d", hasher.compareCalls)
+	}
+}
+
+func TestAuthenticate(t *testing.T) {
+	svc, _, _ := newService(t)
+
+	if id, err := svc.Authenticate("token:user-1"); err != nil || id != "user-1" {
+		t.Errorf("esperava user-1, veio %q, %v", id, err)
+	}
+	if _, err := svc.Authenticate("lixo"); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("esperava ErrUnauthorized, veio %v", err)
+	}
+}

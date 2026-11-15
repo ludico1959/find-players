@@ -13,6 +13,8 @@ import (
 
 	httpadapter "find-players/internal/adapters/http"
 	"find-players/internal/adapters/postgres"
+	"find-players/internal/adapters/security"
+	"find-players/internal/app"
 	"find-players/internal/config"
 )
 
@@ -39,9 +41,27 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	// Composition root: adapters concretos são injetados nos casos de uso via portas.
+	tokens, err := security.NewJWTIssuer(cfg.JWTSecret, cfg.JWTTTL)
+	if err != nil {
+		return err
+	}
+	authService, err := app.NewAuthService(
+		postgres.NewUserRepository(pool),
+		security.NewBcryptHasher(0),
+		tokens,
+	)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpadapter.NewRouter(pool, logger),
+		Addr: cfg.HTTPAddr,
+		Handler: httpadapter.NewRouter(httpadapter.Deps{
+			DB:     pool,
+			Auth:   authService,
+			Logger: logger,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

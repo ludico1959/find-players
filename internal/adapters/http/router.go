@@ -3,10 +3,11 @@ package http
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"find-players/internal/app"
 )
 
 // Pinger é a dependência mínima usada pelo health check.
@@ -14,10 +15,22 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-func NewRouter(db Pinger, logger *slog.Logger) http.Handler {
+type Deps struct {
+	DB     Pinger
+	Auth   *app.AuthService
+	Logger *slog.Logger
+}
+
+func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", healthHandler(db))
-	return logRequests(logger, mux)
+	mux.HandleFunc("GET /health", healthHandler(d.DB))
+
+	auth := authHandlers{auth: d.Auth}
+	mux.HandleFunc("POST /auth/register", auth.register)
+	mux.HandleFunc("POST /auth/login", auth.login)
+	mux.HandleFunc("GET /me", requireAuth(d.Auth, auth.me))
+
+	return logRequests(d.Logger, mux)
 }
 
 func healthHandler(db Pinger) http.HandlerFunc {
@@ -31,12 +44,6 @@ func healthHandler(db Pinger) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "up"})
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
 }
 
 type statusRecorder struct {
