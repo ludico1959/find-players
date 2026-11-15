@@ -2,8 +2,11 @@
 package http
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -21,6 +24,7 @@ type Deps struct {
 	Events  *app.EventService
 	Push    *app.PushTokenService
 	Account *app.AccountService
+	Hub     *Hub
 	Logger  *slog.Logger
 }
 
@@ -56,6 +60,8 @@ func NewRouter(d Deps) http.Handler {
 	protected("PUT /me/password", acc.changePassword)
 	protected("DELETE /me", acc.deleteAccount)
 
+	mux.Handle("GET /ws", d.Hub)
+
 	return logRequests(d.Logger, mux)
 }
 
@@ -80,6 +86,18 @@ type statusRecorder struct {
 func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap e Hijack permitem o upgrade para WebSocket através do middleware de log.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func (r *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := r.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("hijack não suportado")
+	}
+	r.status = http.StatusSwitchingProtocols
+	return hj.Hijack()
 }
 
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {

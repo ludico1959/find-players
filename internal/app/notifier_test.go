@@ -231,3 +231,13 @@ func TestNotifier_OrganizerRemovesSelf_NoPush(t *testing.T) {
 		t.Errorf("não deveria enviar push: %v", sender.sent)
 	}
 }
+
+func TestNotifier_WaitlistJoinedLeft_NoPush(t *testing.T) {
+	n, _, sender, _ := newNotifier()
+	for _, ct := range []domain.ChangeType{domain.ChangeWaitlistJoined, domain.ChangeWaitlistLeft} {
+		_ = n.Handle(context.Background(), domain.EventChange{Type: ct, Event: notifEvent, ActorID: "p1"})
+	}
+	if len(sender.sent) != 0 {
+		t.Errorf("entrar/sair da fila não gera push: %v", sender.sent)
+	}
+}

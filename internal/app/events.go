@@ -154,13 +154,11 @@ func (s *EventService) mutate(
 		return domain.Event{}, domain.Mutation{}, err
 	}
 
-	if change != "" {
-		c := domain.EventChange{Type: change, Event: ev, ActorID: actor.ID, ActorName: actor.Name}
-		if m.Removed != nil {
-			c.TargetID, c.TargetName = m.Removed.UserID, m.Removed.Name
-		}
-		s.publisher.Publish(ctx, c)
+	c := domain.EventChange{Type: change, Event: ev, ActorID: actor.ID, ActorName: actor.Name}
+	if m.Removed != nil {
+		c.TargetID, c.TargetName = m.Removed.UserID, m.Removed.Name
 	}
+	s.publisher.Publish(ctx, c)
 	for _, w := range m.Promoted {
 		s.publisher.Publish(ctx, domain.EventChange{
 			Type: domain.ChangeWaitlistPromoted, Event: ev, ActorID: w.UserID, ActorName: w.Name,
@@ -243,14 +241,18 @@ func (s *EventService) JoinWaitlist(ctx context.Context, eventID, userID string)
 		return domain.Event{}, err
 	}
 	now := s.now()
-	ev, _, err := s.mutate(ctx, eventID, user, "", func(st *domain.EventState) (domain.Mutation, error) {
+	ev, _, err := s.mutate(ctx, eventID, user, domain.ChangeWaitlistJoined, func(st *domain.EventState) (domain.Mutation, error) {
 		return st.JoinWaitlist(user, now)
 	})
 	return ev, err
 }
 
 func (s *EventService) LeaveWaitlist(ctx context.Context, eventID, userID string) error {
-	_, _, err := s.mutate(ctx, eventID, domain.User{ID: userID}, "", func(st *domain.EventState) (domain.Mutation, error) {
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	_, _, err = s.mutate(ctx, eventID, user, domain.ChangeWaitlistLeft, func(st *domain.EventState) (domain.Mutation, error) {
 		return st.LeaveWaitlist(userID)
 	})
 	return err

@@ -60,19 +60,22 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("push configurado", "driver", cfg.PushDriver)
 
-	// Mudanças de eventos são processadas em segundo plano. Na fase 5 o hub WebSocket
-	// entra aqui como mais um handler.
-	publisher := dispatch.NewAsyncPublisher(logger, 1024,
-		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
-	)
-	defer publisher.Close() // roda depois do Shutdown do servidor: envia o que ficou na fila
-
-	eventService := app.NewEventService(events, users, publisher, time.Now)
 	hasher := security.NewBcryptHasher(0)
 	authService, err := app.NewAuthService(users, hasher, tokens)
 	if err != nil {
 		return err
 	}
+
+	// Mudanças de eventos são processadas em segundo plano por dois consumidores:
+	// notificações push e o hub WebSocket (tempo real).
+	hub := httpadapter.NewHub(authService, logger)
+	publisher := dispatch.NewAsyncPublisher(logger, 1024,
+		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
+		hub,
+	)
+	defer publisher.Close() // roda depois do Shutdown do servidor: envia o que ficou na fila
+
+	eventService := app.NewEventService(events, users, publisher, time.Now)
 
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
@@ -82,10 +85,13 @@ func run(logger *slog.Logger) error {
 			Events:  eventService,
 			Push:    app.NewPushTokenService(pushTokens),
 			Account: app.NewAccountService(users, hasher, eventService),
+			Hub:     hub,
 			Logger:  logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	// Shutdown não acompanha conexões WebSocket (hijacked): o hub as fecha explicitamente.
+	srv.RegisterOnShutdown(hub.Close)
 
 	errCh := make(chan error, 1)
 	go func() {

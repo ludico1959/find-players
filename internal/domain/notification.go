@@ -17,6 +17,9 @@ const (
 	ChangePlayerRemoved ChangeType = "player_removed"
 	// Abriu vaga e o jogador (Actor) saiu da lista de espera para o jogo.
 	ChangeWaitlistPromoted ChangeType = "waitlist_promoted"
+	// Entrada/saída da lista de espera: só atualizam contadores (WebSocket), sem push.
+	ChangeWaitlistJoined ChangeType = "waitlist_joined"
+	ChangeWaitlistLeft   ChangeType = "waitlist_left"
 )
 
 // EventChange é publicado após uma alteração confirmada no banco. Consumidores
