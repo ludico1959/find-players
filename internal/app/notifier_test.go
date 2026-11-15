@@ -49,10 +49,15 @@ func (s *fakeSender) Send(_ context.Context, msgs []domain.PushMessage) ([]strin
 type fakeParticipants struct {
 	fakeEventRepo
 	ps []domain.Participant
+	wl []domain.WaitlistEntry
 }
 
 func (f *fakeParticipants) ListParticipants(context.Context, string) ([]domain.Participant, error) {
 	return f.ps, nil
+}
+
+func (f *fakeParticipants) ListWaitlist(context.Context, string) ([]domain.WaitlistEntry, error) {
+	return f.wl, nil
 }
 
 func newNotifier() (*PushNotifier, *fakePushTokens, *fakeSender, *fakeParticipants) {
@@ -170,5 +175,59 @@ func TestNotifier_NoRecipients_NoSend(t *testing.T) {
 	_ = n.Handle(context.Background(), domain.EventChange{Type: domain.ChangeEventUpdated, Event: notifEvent, ActorID: "creator"})
 	if len(sender.sent) != 0 {
 		t.Errorf("não deveria enviar nada: %v", sender.sent)
+	}
+}
+
+func TestNotifier_Cancelled_IncludesWaitlistAndReason(t *testing.T) {
+	n, tokens, sender, events := newNotifier()
+	tokens.byUser["w1"] = []string{"tok-w1"}
+	events.wl = []domain.WaitlistEntry{{UserID: "w1"}}
+	ev := notifEvent
+	reason := "choveu"
+	ev.CancelReason = &reason
+
+	_ = n.Handle(context.Background(), domain.EventChange{Type: domain.ChangeEventCancelled, Event: ev, ActorID: "creator", ActorName: "Ana"})
+	if fmt.Sprint(recipients(sender.sent)) != "[tok-p1a tok-p1b tok-p2 tok-w1]" {
+		t.Fatalf("destinatários: %v", recipients(sender.sent))
+	}
+	if !strings.HasSuffix(sender.sent[0].Body, "Motivo: choveu") {
+		t.Errorf("corpo sem motivo: %q", sender.sent[0].Body)
+	}
+}
+
+func TestNotifier_PlayerRemoved_NotifiesTarget(t *testing.T) {
+	n, _, sender, _ := newNotifier()
+	_ = n.Handle(context.Background(), domain.EventChange{
+		Type: domain.ChangePlayerRemoved, Event: notifEvent, ActorID: "creator", ActorName: "Ana", TargetID: "p2",
+	})
+	if fmt.Sprint(recipients(sender.sent)) != "[tok-p2]" {
+		t.Fatalf("destinatários: %v", recipients(sender.sent))
+	}
+	if !strings.Contains(sender.sent[0].Body, "Ana removeu você") {
+		t.Errorf("corpo: %q", sender.sent[0].Body)
+	}
+}
+
+func TestNotifier_WaitlistPromoted_NotifiesPlayerAndCreator(t *testing.T) {
+	n, _, sender, _ := newNotifier()
+	_ = n.Handle(context.Background(), domain.EventChange{
+		Type: domain.ChangeWaitlistPromoted, Event: notifEvent, ActorID: "p1", ActorName: "Hugo",
+	})
+	byTok := map[string]string{}
+	for _, m := range sender.sent {
+		byTok[m.To] = m.Title
+	}
+	if byTok["tok-p1a"] != "Abriu vaga! Você está no jogo" || byTok["tok-creator"] != "Nova inscrição" {
+		t.Fatalf("mensagens: %v", byTok)
+	}
+}
+
+func TestNotifier_OrganizerRemovesSelf_NoPush(t *testing.T) {
+	n, _, sender, _ := newNotifier()
+	_ = n.Handle(context.Background(), domain.EventChange{
+		Type: domain.ChangePlayerRemoved, Event: notifEvent, ActorID: "creator", TargetID: "creator",
+	})
+	if len(sender.sent) != 0 {
+		t.Errorf("não deveria enviar push: %v", sender.sent)
 	}
 }

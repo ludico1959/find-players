@@ -8,6 +8,7 @@
 | 2 | Autenticação: cadastro, login, JWT, middleware | ✅ Concluída |
 | 3 | Eventos e inscrições + regras de negócio + testes unitários | ✅ Concluída |
 | 4 | Notificações push (Expo Push) | ✅ Concluída |
+| 4.1 | Lista de espera, remoção de jogador, motivo de cancelamento, prazo de 2h, perfil e conta | ✅ Concluída |
 | 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ⏳ Próxima |
 | 6 | Documentação da API (OpenAPI/Swagger) | Pendente |
 
@@ -86,6 +87,33 @@ Arquitetura:
 
 Limitações conhecidas: fila em memória (mudanças pendentes se perdem se o processo cair);
 recibos de entrega do Expo (push receipts) não são consultados; sem preferências de notificação por usuário.
+
+## Fase 4.1 — Situações de cancelamento e conta ✅
+
+Rotas novas (todas com Bearer):
+- `DELETE /events/{id}` aceita corpo opcional `{"reason": "Previsão de chuva"}` (máx. 200), exibido em `cancel_reason` e no push
+- `DELETE /events/{id}/registrations/{userId}` — organizador remove um inscrito (a qualquer momento antes do início)
+- `POST /events/{id}/waitlist` — entra na lista de espera (só quando não há vaga para o usuário: `event_has_spots` caso contrário)
+- `DELETE /events/{id}/waitlist/me` — sai da lista de espera
+- `PATCH /me` `{name?, gender?, category?}` — recusa mudança que deixe o jogador incompatível com jogos futuros em que está inscrito
+- `PUT /me/password` `{current_password, new_password}`
+- `DELETE /me` `{password}` — exclusão de conta
+- `GET /events/{id}` traz `waitlist` (com `position`); eventos trazem `waitlist_count`, `is_waitlisted`, `cancel_reason`
+- `GET /me/events` traz também `waitlisted`
+
+Regras:
+- **Prazo para desistir:** até 2h antes do início (`leave_deadline_passed`). O organizador pode remover jogadores depois disso.
+- **Lista de espera:** ordem de chegada. Quando abre vaga (saída, remoção, aumento de vagas na edição), os primeiros
+  elegíveis da fila entram automaticamente **na mesma transação** e recebem push "Abriu vaga!". No misto, a vaga de um
+  gênero vai para o primeiro da fila daquele gênero.
+- **Cancelamento:** avisa inscritos e lista de espera, com o motivo.
+- **Exclusão de conta (LGPD):** cancela os eventos futuros criados pelo usuário (motivo "o organizador excluiu a conta"),
+  retira-o dos jogos futuros (sem o prazo de 2h; vagas vão para a fila) e **anonimiza** o registro
+  (nome "Usuário removido", email substituído, senha apagada, tokens e filas removidos). O histórico de jogos passados
+  continua consistente e o email fica livre para novo cadastro. Tokens JWT da conta excluída deixam de funcionar.
+
+Arquitetura: `EventRepository.Mutate` trava o evento, carrega `domain.EventState` (evento + inscritos + fila) e aplica a
+`domain.Mutation` devolvida pelas regras do domínio — substituiu `Update/Register/Unregister`.
 
 ## Fase 5 — Tempo real (WebSocket)
 

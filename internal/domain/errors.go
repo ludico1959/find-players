@@ -14,14 +14,20 @@ var (
 	ErrUnauthorized       = errors.New("não autenticado")
 	ErrForbidden          = errors.New("sem permissão")
 
-	ErrEventCancelled     = errors.New("evento cancelado")
-	ErrEventStarted       = errors.New("evento já começou")
-	ErrEventFull          = errors.New("evento lotado")
-	ErrGenderNotAllowed   = errors.New("gênero não permitido neste evento")
-	ErrGenderSpotsFull    = errors.New("não há mais vagas para o seu gênero neste evento misto")
-	ErrCategoryNotAllowed = errors.New("sua categoria não pode jogar neste evento (permitido: mesma categoria, uma acima ou uma abaixo)")
-	ErrAlreadyRegistered  = errors.New("você já está inscrito neste evento")
-	ErrNotRegistered      = errors.New("você não está inscrito neste evento")
+	ErrEventCancelled      = errors.New("evento cancelado")
+	ErrEventStarted        = errors.New("evento já começou")
+	ErrEventFull           = errors.New("evento lotado")
+	ErrGenderNotAllowed    = errors.New("gênero não permitido neste evento")
+	ErrGenderSpotsFull     = errors.New("não há mais vagas para o seu gênero neste evento misto")
+	ErrCategoryNotAllowed  = errors.New("sua categoria não pode jogar neste evento (permitido: mesma categoria, uma acima ou uma abaixo)")
+	ErrAlreadyRegistered   = errors.New("você já está inscrito neste evento")
+	ErrNotRegistered       = errors.New("você não está inscrito neste evento")
+	ErrPlayerNotRegistered = errors.New("jogador não está inscrito neste evento")
+	ErrLeaveDeadline       = errors.New("prazo para desistir encerrado (até 2 horas antes do jogo)")
+
+	ErrAlreadyWaitlisted = errors.New("você já está na lista de espera deste evento")
+	ErrNotWaitlisted     = errors.New("você não está na lista de espera deste evento")
+	ErrEventHasSpots     = errors.New("o evento tem vagas para você: inscreva-se diretamente")
 )
 
 // ValidationError agrupa erros de validação por campo, para o frontend exibir em formulários.

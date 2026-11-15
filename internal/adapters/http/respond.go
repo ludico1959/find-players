@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -53,6 +54,11 @@ var domainErrors = []struct {
 	{domain.ErrCategoryNotAllowed, http.StatusConflict, "category_not_allowed"},
 	{domain.ErrAlreadyRegistered, http.StatusConflict, "already_registered"},
 	{domain.ErrNotRegistered, http.StatusConflict, "not_registered"},
+	{domain.ErrPlayerNotRegistered, http.StatusNotFound, "player_not_registered"},
+	{domain.ErrLeaveDeadline, http.StatusConflict, "leave_deadline_passed"},
+	{domain.ErrAlreadyWaitlisted, http.StatusConflict, "already_waitlisted"},
+	{domain.ErrNotWaitlisted, http.StatusConflict, "not_waitlisted"},
+	{domain.ErrEventHasSpots, http.StatusConflict, "event_has_spots"},
 }
 
 // writeError traduz erros de domínio em respostas HTTP. Erros desconhecidos viram 500 e são logados.
@@ -74,6 +80,20 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	slog.ErrorContext(r.Context(), "internal error", "error", err, "path", r.URL.Path)
 	writeErrorBody(w, http.StatusInternalServerError, "internal_error", "erro interno", nil)
+}
+
+// decodeOptionalJSON é como decodeJSON, mas aceita corpo vazio (dst fica com valores zero).
+func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
+		writeErrorBody(w, http.StatusBadRequest, "invalid_json", "corpo da requisição inválido", nil)
+		return false
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return true
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	return decodeJSON(w, r, dst)
 }
 
 // decodeJSON lê o corpo como JSON estrito. Em caso de erro já escreve a resposta e retorna false.

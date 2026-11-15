@@ -131,7 +131,6 @@ func TestCheckCanJoin(t *testing.T) {
 		{"categoria 2 acima", futureEvent(EventLivre, 4, 0, 0), User{Gender: GenderMasculino, Category: CategoryA}, ErrCategoryNotAllowed},
 		{"categoria 2 abaixo", futureEvent(EventLivre, 4, 0, 0), User{Gender: GenderMasculino, Category: CategoryE}, ErrCategoryNotAllowed},
 		{"categoria 1 abaixo", futureEvent(EventLivre, 4, 0, 0), User{Gender: GenderMasculino, Category: CategoryD}, nil},
-		{"já inscrito", func() Event { e := futureEvent(EventLivre, 4, 1, 0); e.ViewerRegistered = true; return e }(), homem, ErrAlreadyRegistered},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -152,21 +151,6 @@ func TestSpotsLeftFor_Misto(t *testing.T) {
 	}
 	if got := e.SpotsLeftFor(GenderFeminino); got != 0 {
 		t.Errorf("vagas femininas = %d, esperava 0", got)
-	}
-}
-
-func TestCheckCanLeave(t *testing.T) {
-	e := futureEvent(EventLivre, 4, 1, 0)
-	if err := e.CheckCanLeave(now); !errors.Is(err, ErrNotRegistered) {
-		t.Errorf("não inscrito: esperava ErrNotRegistered, veio %v", err)
-	}
-	e.ViewerRegistered = true
-	if err := e.CheckCanLeave(now); err != nil {
-		t.Errorf("inscrito: erro inesperado %v", err)
-	}
-	e.StartsAt = now.Add(-time.Hour)
-	if err := e.CheckCanLeave(now); !errors.Is(err, ErrEventStarted) {
-		t.Errorf("após início: esperava ErrEventStarted, veio %v", err)
 	}
 }
 

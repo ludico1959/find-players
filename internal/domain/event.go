@@ -53,24 +53,27 @@ const (
 )
 
 type Event struct {
-	ID          string
-	CreatorID   string
-	CreatorName string
-	StartsAt    time.Time
-	Category    Category
-	Gender      EventGender
-	MaxPlayers  int
-	Location    string
-	Description *string
-	Status      EventStatus
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           string
+	CreatorID    string
+	CreatorName  string
+	StartsAt     time.Time
+	Category     Category
+	Gender       EventGender
+	MaxPlayers   int
+	Location     string
+	Description  *string
+	Status       EventStatus
+	CancelReason *string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 
 	// Preenchidos pelo repositório a partir das inscrições.
 	MaleCount             int
 	FemaleCount           int
 	ParticipantCategories []Category // categorias distintas dos inscritos
-	ViewerRegistered      bool       // o usuário que fez a consulta está inscrito
+	WaitlistCount         int
+	ViewerRegistered      bool // o usuário que fez a consulta está inscrito
+	ViewerWaitlisted      bool // o usuário que fez a consulta está na lista de espera
 }
 
 // Participant é um jogador inscrito em um evento.
@@ -111,11 +114,10 @@ func (e Event) SpotsLeftFor(g Gender) int {
 
 func (e Event) hasStarted(now time.Time) bool { return !e.StartsAt.After(now) }
 
-// CheckCanJoin aplica as regras de inscrição de um jogador.
+// CheckCanJoin aplica as regras de elegibilidade e vagas para um jogador.
+// (Inscrição duplicada é verificada em EventState, que conhece a lista de inscritos.)
 func (e Event) CheckCanJoin(u User, now time.Time) error {
 	switch {
-	case e.ViewerRegistered:
-		return ErrAlreadyRegistered
 	case e.Status == EventCancelled:
 		return ErrEventCancelled
 	case e.hasStarted(now):
@@ -128,17 +130,6 @@ func (e Event) CheckCanJoin(u User, now time.Time) error {
 		return ErrEventFull
 	case e.SpotsLeftFor(u.Gender) == 0:
 		return ErrGenderSpotsFull
-	}
-	return nil
-}
-
-// CheckCanLeave aplica as regras para cancelar a própria inscrição.
-func (e Event) CheckCanLeave(now time.Time) error {
-	switch {
-	case !e.ViewerRegistered:
-		return ErrNotRegistered
-	case e.hasStarted(now):
-		return ErrEventStarted
 	}
 	return nil
 }
@@ -263,6 +254,7 @@ type EventFilter struct {
 	Gender           EventGender // opcional
 	CreatorID        string      // opcional: eventos criados por este usuário
 	ParticipantID    string      // opcional: eventos em que este usuário está inscrito
+	WaitlistUserID   string      // opcional: eventos em que este usuário está na lista de espera
 	IncludeCancelled bool
 	ViewerID         string // preenche Event.ViewerRegistered
 }
@@ -294,4 +286,16 @@ func (f *EventFilter) Normalize(now time.Time) error {
 		v.add("gender", "valor inválido")
 	}
 	return v.err()
+}
+
+// AcceptsProfileChange informa se um inscrito continuaria compatível com o evento
+// após mudar de gênero/categoria de "before" para "after".
+func (e Event) AcceptsProfileChange(before, after User) bool {
+	if !e.Gender.Allows(after.Gender) || !after.Category.CanPlayIn(e.Category) {
+		return false
+	}
+	if e.Gender == EventMisto && before.Gender != after.Gender {
+		return e.countOf(after.Gender)+1 <= e.MaxPlayers/2
+	}
+	return true
 }

@@ -107,13 +107,7 @@ func (in *NewUserInput) Validate() error {
 	in.Email = NormalizeEmail(in.Email)
 
 	var v validator
-
-	switch n := utf8.RuneCountInString(in.Name); {
-	case n == 0:
-		v.add("name", "obrigatório")
-	case n > NameMaxLength:
-		v.add("name", "deve ter no máximo 100 caracteres")
-	}
+	validateName(&v, in.Name)
 
 	if in.Email == "" {
 		v.add("email", "obrigatório")
@@ -121,12 +115,7 @@ func (in *NewUserInput) Validate() error {
 		v.add("email", "formato inválido")
 	}
 
-	switch {
-	case utf8.RuneCountInString(in.Password) < PasswordMinLength:
-		v.add("password", "deve ter pelo menos 8 caracteres")
-	case len(in.Password) > PasswordMaxBytes:
-		v.add("password", "deve ter no máximo 72 bytes")
-	}
+	validatePassword(&v, "password", in.Password)
 
 	if !in.Gender.Valid() {
 		v.add("gender", "valor inválido")
@@ -136,6 +125,60 @@ func (in *NewUserInput) Validate() error {
 	}
 
 	return v.err()
+}
+
+func validateName(v *validator, name string) {
+	switch n := utf8.RuneCountInString(name); {
+	case n == 0:
+		v.add("name", "obrigatório")
+	case n > NameMaxLength:
+		v.add("name", "deve ter no máximo 100 caracteres")
+	}
+}
+
+func validatePassword(v *validator, field, password string) {
+	switch {
+	case utf8.RuneCountInString(password) < PasswordMinLength:
+		v.add(field, "deve ter pelo menos 8 caracteres")
+	case len(password) > PasswordMaxBytes:
+		v.add(field, "deve ter no máximo 72 bytes")
+	}
+}
+
+// ValidateNewPassword valida a nova senha na troca de senha.
+func ValidateNewPassword(password string) error {
+	var v validator
+	validatePassword(&v, "new_password", password)
+	return v.err()
+}
+
+// UserUpdate é uma edição parcial de perfil: campos nil não são alterados.
+type UserUpdate struct {
+	Name     *string
+	Gender   *Gender
+	Category *Category
+}
+
+// WithUpdate retorna o usuário com a edição aplicada e validada.
+func (u User) WithUpdate(upd UserUpdate) (User, error) {
+	var v validator
+	if upd.Name != nil {
+		u.Name = strings.TrimSpace(*upd.Name)
+		validateName(&v, u.Name)
+	}
+	if upd.Gender != nil {
+		u.Gender = *upd.Gender
+		if !u.Gender.Valid() {
+			v.add("gender", "valor inválido")
+		}
+	}
+	if upd.Category != nil {
+		u.Category = *upd.Category
+		if !u.Category.Valid() {
+			v.add("category", "valor inválido")
+		}
+	}
+	return u, v.err()
 }
 
 func isValidEmail(email string) bool {

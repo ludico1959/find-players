@@ -30,11 +30,13 @@ type querier interface {
 // selectEvents agrega as inscrições por gênero. $1 é o ID de quem consulta (pode ser NULL).
 const selectEvents = `
 SELECT e.id, e.creator_id, c.name, e.starts_at, e.category, e.gender, e.max_players,
-       e.location, e.description, e.status, e.created_at, e.updated_at,
+       e.location, e.description, e.status, e.cancel_reason, e.created_at, e.updated_at,
        COUNT(r.user_id) FILTER (WHERE ru.gender = 'masculino'),
        COUNT(r.user_id) FILTER (WHERE ru.gender = 'feminino'),
        COALESCE(array_agg(DISTINCT ru.category) FILTER (WHERE ru.category IS NOT NULL), '{}'),
-       COALESCE(bool_or(r.user_id = $1::uuid), false)
+       COALESCE(bool_or(r.user_id = $1::uuid), false),
+       (SELECT COUNT(*) FROM waitlist w WHERE w.event_id = e.id),
+       EXISTS (SELECT 1 FROM waitlist w WHERE w.event_id = e.id AND w.user_id = $1::uuid)
 FROM events e
 JOIN users c ON c.id = e.creator_id
 LEFT JOIN registrations r ON r.event_id = e.id
@@ -53,8 +55,8 @@ func scanEvent(row pgx.Row) (domain.Event, error) {
 	var e domain.Event
 	var cats []string
 	err := row.Scan(&e.ID, &e.CreatorID, &e.CreatorName, &e.StartsAt, &e.Category, &e.Gender,
-		&e.MaxPlayers, &e.Location, &e.Description, &e.Status, &e.CreatedAt, &e.UpdatedAt,
-		&e.MaleCount, &e.FemaleCount, &cats, &e.ViewerRegistered)
+		&e.MaxPlayers, &e.Location, &e.Description, &e.Status, &e.CancelReason, &e.CreatedAt, &e.UpdatedAt,
+		&e.MaleCount, &e.FemaleCount, &cats, &e.ViewerRegistered, &e.WaitlistCount, &e.ViewerWaitlisted)
 	for _, c := range cats {
 		e.ParticipantCategories = append(e.ParticipantCategories, domain.Category(c))
 	}
@@ -122,6 +124,9 @@ func (r *EventRepository) List(ctx context.Context, f domain.EventFilter) ([]dom
 	if f.ParticipantID != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM registrations p WHERE p.event_id = e.id AND p.user_id = "+arg(f.ParticipantID)+")")
 	}
+	if f.WaitlistUserID != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM waitlist w WHERE w.event_id = e.id AND w.user_id = "+arg(f.WaitlistUserID)+")")
+	}
 
 	query := selectEvents + " WHERE " + strings.Join(where, " AND ") + groupEvents + " LIMIT 500"
 	rows, err := r.pool.Query(ctx, query, args...)
@@ -142,7 +147,15 @@ func (r *EventRepository) List(ctx context.Context, f domain.EventFilter) ([]dom
 }
 
 func (r *EventRepository) ListParticipants(ctx context.Context, eventID string) ([]domain.Participant, error) {
-	rows, err := r.pool.Query(ctx, `
+	return listParticipants(ctx, r.pool, eventID)
+}
+
+func (r *EventRepository) ListWaitlist(ctx context.Context, eventID string) ([]domain.WaitlistEntry, error) {
+	return listWaitlist(ctx, r.pool, eventID)
+}
+
+func listParticipants(ctx context.Context, q querier, eventID string) ([]domain.Participant, error) {
+	rows, err := q.Query(ctx, `
 		SELECT u.id, u.name, u.gender, u.category, r.created_at
 		FROM registrations r JOIN users u ON u.id = r.user_id
 		WHERE r.event_id = $1
@@ -163,65 +176,99 @@ func (r *EventRepository) ListParticipants(ctx context.Context, eventID string) 
 	return ps, rows.Err()
 }
 
-// withLockedEvent abre uma transação, trava a linha do evento (SELECT ... FOR UPDATE)
-// e carrega o evento com as contagens atuais. Outras transações que tentarem travar o
-// mesmo evento esperam até esta terminar, o que serializa inscrições concorrentes.
-func (r *EventRepository) withLockedEvent(ctx context.Context, id, viewerID string, fn func(pgx.Tx, domain.Event) error) error {
+func listWaitlist(ctx context.Context, q querier, eventID string) ([]domain.WaitlistEntry, error) {
+	rows, err := q.Query(ctx, `
+		SELECT u.id, u.name, u.gender, u.category, w.created_at
+		FROM waitlist w JOIN users u ON u.id = w.user_id
+		WHERE w.event_id = $1
+		ORDER BY w.created_at, u.id`, eventID)
+	if err != nil {
+		return nil, fmt.Errorf("listar lista de espera: %w", err)
+	}
+	defer rows.Close()
+
+	wl := []domain.WaitlistEntry{}
+	for rows.Next() {
+		var w domain.WaitlistEntry
+		if err := rows.Scan(&w.UserID, &w.Name, &w.Gender, &w.Category, &w.JoinedAt); err != nil {
+			return nil, fmt.Errorf("ler lista de espera: %w", err)
+		}
+		wl = append(wl, w)
+	}
+	return wl, rows.Err()
+}
+
+// Mutate abre uma transação, trava a linha do evento (SELECT ... FOR UPDATE), carrega
+// o estado completo e chama fn. Outras transações que tentarem travar o mesmo evento
+// esperam esta terminar, o que serializa inscrições concorrentes. A Mutation devolvida
+// por fn é aplicada na mesma transação.
+func (r *EventRepository) Mutate(ctx context.Context, eventID string, fn func(*domain.EventState) (domain.Mutation, error)) error {
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		var locked string
-		err := tx.QueryRow(ctx, `SELECT id FROM events WHERE id = $1 FOR UPDATE`, id).Scan(&locked)
+		err := tx.QueryRow(ctx, `SELECT id FROM events WHERE id = $1 FOR UPDATE`, eventID).Scan(&locked)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("travar evento: %w", err)
 		}
-		ev, err := findEvent(ctx, tx, id, viewerID)
+
+		ev, err := findEvent(ctx, tx, eventID, "")
 		if err != nil {
 			return err
 		}
-		return fn(tx, ev)
+		ps, err := listParticipants(ctx, tx, eventID)
+		if err != nil {
+			return err
+		}
+		wl, err := listWaitlist(ctx, tx, eventID)
+		if err != nil {
+			return err
+		}
+
+		st := domain.NewEventState(ev, ps, wl)
+		m, err := fn(st)
+		if err != nil {
+			return err
+		}
+		return applyMutation(ctx, tx, st.Event, m)
 	})
 }
 
-func (r *EventRepository) Update(ctx context.Context, id, viewerID string, mutate func(*domain.Event) error) error {
-	return r.withLockedEvent(ctx, id, viewerID, func(tx pgx.Tx, ev domain.Event) error {
-		if err := mutate(&ev); err != nil {
-			return err
-		}
+func applyMutation(ctx context.Context, tx pgx.Tx, ev domain.Event, m domain.Mutation) error {
+	if m.UpdateEvent {
 		_, err := tx.Exec(ctx, `
 			UPDATE events
-			SET starts_at = $2, category = $3, gender = $4, max_players = $5,
-			    location = $6, description = $7, status = $8, updated_at = now()
+			SET starts_at = $2, category = $3, gender = $4, max_players = $5, location = $6,
+			    description = $7, status = $8, cancel_reason = $9, updated_at = now()
 			WHERE id = $1`,
-			ev.ID, ev.StartsAt, ev.Category, ev.Gender, ev.MaxPlayers, ev.Location, ev.Description, ev.Status)
+			ev.ID, ev.StartsAt, ev.Category, ev.Gender, ev.MaxPlayers, ev.Location,
+			ev.Description, ev.Status, ev.CancelReason)
 		if err != nil {
 			return fmt.Errorf("atualizar evento: %w", err)
 		}
-		return nil
-	})
-}
-
-func (r *EventRepository) Register(ctx context.Context, eventID, userID string, check func(domain.Event) error) error {
-	return r.withLockedEvent(ctx, eventID, userID, func(tx pgx.Tx, ev domain.Event) error {
-		if err := check(ev); err != nil {
-			return err
+	}
+	if len(m.RemoveRegistrations) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM registrations WHERE event_id = $1 AND user_id = ANY($2::uuid[])`, ev.ID, m.RemoveRegistrations); err != nil {
+			return fmt.Errorf("remover inscrições: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO registrations (event_id, user_id) VALUES ($1, $2)`, eventID, userID); err != nil {
+	}
+	if len(m.RemoveWaitlist) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM waitlist WHERE event_id = $1 AND user_id = ANY($2::uuid[])`, ev.ID, m.RemoveWaitlist); err != nil {
+			return fmt.Errorf("remover da lista de espera: %w", err)
+		}
+	}
+	// Inserções uma a uma com clock_timestamp() (que avança dentro da transação, ao contrário
+	// de now()) para preservar a ordem de chegada quando vários são promovidos de uma vez.
+	for _, uid := range m.AddRegistrations {
+		if _, err := tx.Exec(ctx, `INSERT INTO registrations (event_id, user_id, created_at) VALUES ($1, $2, clock_timestamp())`, ev.ID, uid); err != nil {
 			return fmt.Errorf("inserir inscrição: %w", err)
 		}
-		return nil
-	})
-}
-
-func (r *EventRepository) Unregister(ctx context.Context, eventID, userID string, check func(domain.Event) error) error {
-	return r.withLockedEvent(ctx, eventID, userID, func(tx pgx.Tx, ev domain.Event) error {
-		if err := check(ev); err != nil {
-			return err
+	}
+	for _, uid := range m.AddWaitlist {
+		if _, err := tx.Exec(ctx, `INSERT INTO waitlist (event_id, user_id) VALUES ($1, $2)`, ev.ID, uid); err != nil {
+			return fmt.Errorf("inserir na lista de espera: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM registrations WHERE event_id = $1 AND user_id = $2`, eventID, userID); err != nil {
-			return fmt.Errorf("remover inscrição: %w", err)
-		}
-		return nil
-	})
+	}
+	return nil
 }

@@ -112,9 +112,9 @@ func requireAuth(auth *app.AuthService, next http.HandlerFunc) http.HandlerFunc 
 			writeError(w, r, domain.ErrUnauthorized)
 			return
 		}
-		userID, err := auth.Authenticate(token)
+		userID, err := auth.Authenticate(r.Context(), token)
 		if err != nil {
-			writeError(w, r, domain.ErrUnauthorized)
+			writeError(w, r, err) // ErrUnauthorized → 401; falha de banco → 500
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), userIDKey, userID)))
