@@ -9,16 +9,30 @@ import (
 )
 
 type EventService struct {
-	events ports.EventRepository
-	users  ports.UserRepository
-	now    func() time.Time
+	events    ports.EventRepository
+	users     ports.UserRepository
+	publisher ports.ChangePublisher
+	now       func() time.Time
 }
 
-func NewEventService(events ports.EventRepository, users ports.UserRepository, now func() time.Time) *EventService {
+// NewEventService cria o serviço. publisher pode ser nil (nenhuma mudança é publicada).
+func NewEventService(events ports.EventRepository, users ports.UserRepository, publisher ports.ChangePublisher, now func() time.Time) *EventService {
 	if now == nil {
 		now = time.Now
 	}
-	return &EventService{events: events, users: users, now: now}
+	if publisher == nil {
+		publisher = noopPublisher{}
+	}
+	return &EventService{events: events, users: users, publisher: publisher, now: now}
+}
+
+type noopPublisher struct{}
+
+func (noopPublisher) Publish(context.Context, domain.EventChange) {}
+
+// publish avisa os consumidores (push, WebSocket) sobre uma mudança já confirmada no banco.
+func (s *EventService) publish(ctx context.Context, t domain.ChangeType, ev domain.Event, actor domain.User) {
+	s.publisher.Publish(ctx, domain.EventChange{Type: t, Event: ev, ActorID: actor.ID, ActorName: actor.Name})
 }
 
 // EventDetails é o evento com a lista de inscritos.
@@ -40,11 +54,11 @@ func (s *EventService) Create(ctx context.Context, creatorID string, in domain.E
 		return domain.Event{}, err
 	}
 
+	creator, err := s.users.FindByID(ctx, creatorID)
+	if err != nil {
+		return domain.Event{}, err
+	}
 	if join {
-		creator, err := s.users.FindByID(ctx, creatorID)
-		if err != nil {
-			return domain.Event{}, err
-		}
 		if err := ev.CheckCanJoin(creator, now); err != nil {
 			return domain.Event{}, err
 		}
@@ -53,7 +67,12 @@ func (s *EventService) Create(ctx context.Context, creatorID string, in domain.E
 	if err := s.events.Create(ctx, &ev, join); err != nil {
 		return domain.Event{}, err
 	}
-	return s.events.FindByID(ctx, ev.ID, creatorID)
+	created, err := s.events.FindByID(ctx, ev.ID, creatorID)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	s.publish(ctx, domain.ChangeEventCreated, created, creator)
+	return created, nil
 }
 
 func (s *EventService) Get(ctx context.Context, id, viewerID string) (EventDetails, error) {
@@ -111,19 +130,38 @@ func (s *EventService) Update(ctx context.Context, id, userID string, in domain.
 	if err != nil {
 		return domain.Event{}, err
 	}
-	return s.events.FindByID(ctx, id, userID)
+	return s.reloadAndPublish(ctx, domain.ChangeEventUpdated, id, userID)
+}
+
+// reloadAndPublish recarrega o evento após a alteração, publica a mudança e o retorna.
+func (s *EventService) reloadAndPublish(ctx context.Context, t domain.ChangeType, eventID, actorID string) (domain.Event, error) {
+	ev, err := s.events.FindByID(ctx, eventID, actorID)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	actor, err := s.users.FindByID(ctx, actorID)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	s.publish(ctx, t, ev, actor)
+	return ev, nil
 }
 
 // Cancel marca o evento como cancelado. O registro é mantido para histórico e notificações.
 func (s *EventService) Cancel(ctx context.Context, id, userID string) error {
 	now := s.now()
-	return s.events.Update(ctx, id, userID, func(ev *domain.Event) error {
+	err := s.events.Update(ctx, id, userID, func(ev *domain.Event) error {
 		if err := ev.CheckCanManage(userID, now); err != nil {
 			return err
 		}
 		ev.Status = domain.EventCancelled
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	_, err = s.reloadAndPublish(ctx, domain.ChangeEventCancelled, id, userID)
+	return err
 }
 
 func (s *EventService) Join(ctx context.Context, eventID, userID string) (domain.Event, error) {
@@ -138,12 +176,22 @@ func (s *EventService) Join(ctx context.Context, eventID, userID string) (domain
 	if err != nil {
 		return domain.Event{}, err
 	}
-	return s.events.FindByID(ctx, eventID, userID)
+	ev, err := s.events.FindByID(ctx, eventID, userID)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	s.publish(ctx, domain.ChangePlayerJoined, ev, user)
+	return ev, nil
 }
 
 func (s *EventService) Leave(ctx context.Context, eventID, userID string) error {
 	now := s.now()
-	return s.events.Unregister(ctx, eventID, userID, func(ev domain.Event) error {
+	err := s.events.Unregister(ctx, eventID, userID, func(ev domain.Event) error {
 		return ev.CheckCanLeave(now)
 	})
+	if err != nil {
+		return err
+	}
+	_, err = s.reloadAndPublish(ctx, domain.ChangePlayerLeft, eventID, userID)
+	return err
 }

@@ -13,6 +13,13 @@ type Config struct {
 	JWTSecret       string
 	JWTTTL          time.Duration
 	ShutdownTimeout time.Duration
+
+	// PushDriver: "expo" envia de verdade; "log" só registra no log (dev/testes).
+	PushDriver      string
+	ExpoPushURL     string
+	ExpoAccessToken string
+	// Location é o fuso usado para exibir datas nas notificações.
+	Location *time.Location
 }
 
 func Load() (Config, error) {
@@ -34,6 +41,18 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("JWT_TTL inválido (ex.: 24h, 168h)")
 	}
 	cfg.JWTTTL = ttl
+
+	cfg.PushDriver = getEnv("PUSH_DRIVER", "expo")
+	if cfg.PushDriver != "expo" && cfg.PushDriver != "log" {
+		return Config{}, fmt.Errorf("PUSH_DRIVER deve ser 'expo' ou 'log'")
+	}
+	cfg.ExpoPushURL = os.Getenv("EXPO_PUSH_URL")
+	cfg.ExpoAccessToken = os.Getenv("EXPO_ACCESS_TOKEN")
+
+	tz := getEnv("APP_TIMEZONE", "America/Sao_Paulo")
+	if cfg.Location, err = time.LoadLocation(tz); err != nil {
+		return Config{}, fmt.Errorf("APP_TIMEZONE inválido: %w", err)
+	}
 	return cfg, nil
 }
 

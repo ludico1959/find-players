@@ -19,6 +19,7 @@ type Deps struct {
 	DB     Pinger
 	Auth   *app.AuthService
 	Events *app.EventService
+	Push   *app.PushTokenService
 	Logger *slog.Logger
 }
 
@@ -41,6 +42,10 @@ func NewRouter(d Deps) http.Handler {
 	protected("POST /events/{id}/registrations", ev.join)
 	protected("DELETE /events/{id}/registrations/me", ev.leave)
 	protected("GET /me/events", ev.myEvents)
+
+	push := pushHandlers{tokens: d.Push}
+	protected("PUT /me/push-tokens", push.register)
+	protected("DELETE /me/push-tokens", push.unregister)
 
 	return logRequests(d.Logger, mux)
 }
