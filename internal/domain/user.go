@@ -32,12 +32,40 @@ const (
 	CategoryE Category = "E"
 )
 
-func (c Category) Valid() bool {
-	switch c {
-	case CategoryA, CategoryB, CategoryC, CategoryD, CategoryE:
-		return true
+// Categories lista as categorias da mais alta (A) para a mais baixa (E).
+var Categories = []Category{CategoryA, CategoryB, CategoryC, CategoryD, CategoryE}
+
+// rank retorna a posição da categoria (A=0 ... E=4), ou -1 se inválida.
+func (c Category) rank() int {
+	for i, cat := range Categories {
+		if c == cat {
+			return i
+		}
 	}
-	return false
+	return -1
+}
+
+func (c Category) Valid() bool { return c.rank() >= 0 }
+
+// CanPlayIn informa se um jogador desta categoria pode jogar em um evento da categoria
+// informada: a própria, uma acima ou uma abaixo (ex.: jogador C joga em B, C e D).
+func (c Category) CanPlayIn(event Category) bool {
+	p, e := c.rank(), event.rank()
+	if p < 0 || e < 0 {
+		return false
+	}
+	return p-e >= -1 && p-e <= 1
+}
+
+// AllowedPlayers retorna as categorias de jogador aceitas em um evento desta categoria.
+func (c Category) AllowedPlayers() []Category {
+	var out []Category
+	for _, p := range Categories {
+		if p.CanPlayIn(c) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 const (

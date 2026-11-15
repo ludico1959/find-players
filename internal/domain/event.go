@@ -1,0 +1,297 @@
+package domain
+
+import (
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// EventGender define quem pode participar de uma partida.
+type EventGender string
+
+const (
+	EventMasculino EventGender = "masculino" // só jogadores do gênero masculino
+	EventFeminino  EventGender = "feminino"  // só jogadoras do gênero feminino
+	EventMisto     EventGender = "misto"     // duplas formadas por 1 homem + 1 mulher
+	EventLivre     EventGender = "livre"     // sem restrição
+)
+
+func (g EventGender) Valid() bool {
+	switch g {
+	case EventMasculino, EventFeminino, EventMisto, EventLivre:
+		return true
+	}
+	return false
+}
+
+// Allows informa se um jogador do gênero informado pode participar.
+func (g EventGender) Allows(p Gender) bool {
+	switch g {
+	case EventMasculino:
+		return p == GenderMasculino
+	case EventFeminino:
+		return p == GenderFeminino
+	case EventMisto, EventLivre:
+		return p.Valid()
+	}
+	return false
+}
+
+type EventStatus string
+
+const (
+	EventOpen      EventStatus = "open"
+	EventCancelled EventStatus = "cancelled"
+)
+
+const (
+	MinPlayers           = 2
+	MaxPlayers           = 64
+	MinPlayersMisto      = 4 // duas duplas
+	LocationMaxLength    = 200
+	DescriptionMaxLength = 1000
+)
+
+type Event struct {
+	ID          string
+	CreatorID   string
+	CreatorName string
+	StartsAt    time.Time
+	Category    Category
+	Gender      EventGender
+	MaxPlayers  int
+	Location    string
+	Description *string
+	Status      EventStatus
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+
+	// Preenchidos pelo repositório a partir das inscrições.
+	MaleCount             int
+	FemaleCount           int
+	ParticipantCategories []Category // categorias distintas dos inscritos
+	ViewerRegistered      bool       // o usuário que fez a consulta está inscrito
+}
+
+// Participant é um jogador inscrito em um evento.
+type Participant struct {
+	UserID       string
+	Name         string
+	Gender       Gender
+	Category     Category
+	RegisteredAt time.Time
+}
+
+func (e Event) Registered() int { return e.MaleCount + e.FemaleCount }
+
+func (e Event) SpotsLeft() int { return max(0, e.MaxPlayers-e.Registered()) }
+
+func (e Event) countOf(g Gender) int {
+	switch g {
+	case GenderMasculino:
+		return e.MaleCount
+	case GenderFeminino:
+		return e.FemaleCount
+	}
+	return 0
+}
+
+// SpotsLeftFor retorna quantas vagas ainda existem para um jogador do gênero informado.
+// No misto, cada gênero ocupa no máximo metade das vagas.
+func (e Event) SpotsLeftFor(g Gender) int {
+	if !e.Gender.Allows(g) {
+		return 0
+	}
+	left := e.SpotsLeft()
+	if e.Gender == EventMisto {
+		left = min(left, e.MaxPlayers/2-e.countOf(g))
+	}
+	return max(0, left)
+}
+
+func (e Event) hasStarted(now time.Time) bool { return !e.StartsAt.After(now) }
+
+// CheckCanJoin aplica as regras de inscrição de um jogador.
+func (e Event) CheckCanJoin(u User, now time.Time) error {
+	switch {
+	case e.ViewerRegistered:
+		return ErrAlreadyRegistered
+	case e.Status == EventCancelled:
+		return ErrEventCancelled
+	case e.hasStarted(now):
+		return ErrEventStarted
+	case !e.Gender.Allows(u.Gender):
+		return ErrGenderNotAllowed
+	case !u.Category.CanPlayIn(e.Category):
+		return ErrCategoryNotAllowed
+	case e.SpotsLeft() == 0:
+		return ErrEventFull
+	case e.SpotsLeftFor(u.Gender) == 0:
+		return ErrGenderSpotsFull
+	}
+	return nil
+}
+
+// CheckCanLeave aplica as regras para cancelar a própria inscrição.
+func (e Event) CheckCanLeave(now time.Time) error {
+	switch {
+	case !e.ViewerRegistered:
+		return ErrNotRegistered
+	case e.hasStarted(now):
+		return ErrEventStarted
+	}
+	return nil
+}
+
+// CheckCanManage garante que só o criador edite ou cancele um evento ainda aberto e futuro.
+func (e Event) CheckCanManage(userID string, now time.Time) error {
+	switch {
+	case e.CreatorID != userID:
+		return ErrForbidden
+	case e.Status == EventCancelled:
+		return ErrEventCancelled
+	case e.hasStarted(now):
+		return ErrEventStarted
+	}
+	return nil
+}
+
+// EventInput são os campos editáveis de um evento (criação e edição).
+type EventInput struct {
+	StartsAt    time.Time
+	Category    Category
+	Gender      EventGender
+	MaxPlayers  int
+	Location    string
+	Description *string
+}
+
+// Validate normaliza e valida os campos. now é injetado para facilitar os testes.
+func (in *EventInput) Validate(now time.Time) error {
+	in.Location = strings.TrimSpace(in.Location)
+	if in.Description != nil {
+		d := strings.TrimSpace(*in.Description)
+		if d == "" {
+			in.Description = nil
+		} else {
+			in.Description = &d
+		}
+	}
+
+	var v validator
+
+	if in.StartsAt.IsZero() {
+		v.add("starts_at", "obrigatório")
+	} else if !in.StartsAt.After(now) {
+		v.add("starts_at", "deve ser no futuro")
+	}
+
+	if !in.Category.Valid() {
+		v.add("category", "valor inválido")
+	}
+
+	if !in.Gender.Valid() {
+		v.add("gender", "valor inválido")
+	}
+
+	switch {
+	case in.MaxPlayers < MinPlayers || in.MaxPlayers > MaxPlayers:
+		v.add("max_players", "deve estar entre 2 e 64")
+	case in.Gender == EventMisto && (in.MaxPlayers < MinPlayersMisto || in.MaxPlayers%2 != 0):
+		v.add("max_players", "no misto deve ser par e no mínimo 4 (duplas de 1 homem + 1 mulher)")
+	}
+
+	switch n := utf8.RuneCountInString(in.Location); {
+	case n == 0:
+		v.add("location", "obrigatório")
+	case n > LocationMaxLength:
+		v.add("location", "deve ter no máximo 200 caracteres")
+	}
+
+	if in.Description != nil && utf8.RuneCountInString(*in.Description) > DescriptionMaxLength {
+		v.add("description", "deve ter no máximo 1000 caracteres")
+	}
+
+	return v.err()
+}
+
+// Apply aplica uma edição validada, garantindo que os inscritos atuais continuem cabendo no evento.
+func (e *Event) Apply(in EventInput) error {
+	var v validator
+
+	if in.MaxPlayers < e.Registered() {
+		v.add("max_players", "menor que o número de inscritos")
+	}
+	switch in.Gender {
+	case EventMasculino:
+		if e.FemaleCount > 0 {
+			v.add("gender", "há jogadoras inscritas")
+		}
+	case EventFeminino:
+		if e.MaleCount > 0 {
+			v.add("gender", "há jogadores inscritos")
+		}
+	case EventMisto:
+		if e.MaleCount > in.MaxPlayers/2 || e.FemaleCount > in.MaxPlayers/2 {
+			v.add("gender", "inscritos de um mesmo gênero excedem metade das vagas")
+		}
+	}
+	for _, pc := range e.ParticipantCategories {
+		if !pc.CanPlayIn(in.Category) {
+			v.add("category", "há inscritos de categorias incompatíveis (jogador "+string(pc)+")")
+			break
+		}
+	}
+	if err := v.err(); err != nil {
+		return err
+	}
+
+	e.StartsAt = in.StartsAt
+	e.Category = in.Category
+	e.Gender = in.Gender
+	e.MaxPlayers = in.MaxPlayers
+	e.Location = in.Location
+	e.Description = in.Description
+	return nil
+}
+
+// EventFilter define a busca de eventos (calendário e "meus eventos").
+type EventFilter struct {
+	From             time.Time
+	To               time.Time
+	Category         Category    // opcional
+	Gender           EventGender // opcional
+	CreatorID        string      // opcional: eventos criados por este usuário
+	ParticipantID    string      // opcional: eventos em que este usuário está inscrito
+	IncludeCancelled bool
+	ViewerID         string // preenche Event.ViewerRegistered
+}
+
+const (
+	DefaultListRange = 31 * 24 * time.Hour
+	MaxListRange     = 93 * 24 * time.Hour
+)
+
+// Normalize aplica valores padrão e valida o filtro.
+func (f *EventFilter) Normalize(now time.Time) error {
+	if f.From.IsZero() {
+		f.From = now
+	}
+	if f.To.IsZero() {
+		f.To = f.From.Add(DefaultListRange)
+	}
+
+	var v validator
+	if !f.To.After(f.From) {
+		v.add("to", "deve ser depois de from")
+	} else if f.To.Sub(f.From) > MaxListRange {
+		v.add("to", "intervalo máximo de 93 dias")
+	}
+	if f.Category != "" && !f.Category.Valid() {
+		v.add("category", "valor inválido")
+	}
+	if f.Gender != "" && !f.Gender.Valid() {
+		v.add("gender", "valor inválido")
+	}
+	return v.err()
+}

@@ -18,6 +18,7 @@ type Pinger interface {
 type Deps struct {
 	DB     Pinger
 	Auth   *app.AuthService
+	Events *app.EventService
 	Logger *slog.Logger
 }
 
@@ -29,6 +30,17 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST /auth/register", auth.register)
 	mux.HandleFunc("POST /auth/login", auth.login)
 	mux.HandleFunc("GET /me", requireAuth(d.Auth, auth.me))
+
+	ev := eventHandlers{events: d.Events}
+	protected := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, requireAuth(d.Auth, h)) }
+	protected("GET /events", ev.list)
+	protected("POST /events", ev.create)
+	protected("GET /events/{id}", ev.get)
+	protected("PUT /events/{id}", ev.update)
+	protected("DELETE /events/{id}", ev.cancel)
+	protected("POST /events/{id}/registrations", ev.join)
+	protected("DELETE /events/{id}/registrations/me", ev.leave)
+	protected("GET /me/events", ev.myEvents)
 
 	return logRequests(d.Logger, mux)
 }

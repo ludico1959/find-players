@@ -43,7 +43,16 @@ var domainErrors = []struct {
 	{domain.ErrEmailTaken, http.StatusConflict, "email_taken"},
 	{domain.ErrInvalidCredentials, http.StatusUnauthorized, "invalid_credentials"},
 	{domain.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
+	{domain.ErrForbidden, http.StatusForbidden, "forbidden"},
 	{domain.ErrNotFound, http.StatusNotFound, "not_found"},
+	{domain.ErrEventCancelled, http.StatusConflict, "event_cancelled"},
+	{domain.ErrEventStarted, http.StatusConflict, "event_started"},
+	{domain.ErrEventFull, http.StatusConflict, "event_full"},
+	{domain.ErrGenderNotAllowed, http.StatusConflict, "gender_not_allowed"},
+	{domain.ErrGenderSpotsFull, http.StatusConflict, "gender_spots_full"},
+	{domain.ErrCategoryNotAllowed, http.StatusConflict, "category_not_allowed"},
+	{domain.ErrAlreadyRegistered, http.StatusConflict, "already_registered"},
+	{domain.ErrNotRegistered, http.StatusConflict, "not_registered"},
 }
 
 // writeError traduz erros de domínio em respostas HTTP. Erros desconhecidos viram 500 e são logados.

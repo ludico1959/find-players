@@ -1,7 +1,7 @@
 GO ?= go
 DB_URL ?= postgres://findplayers:findplayers@localhost:5432/findplayers?sslmode=disable
 
-.PHONY: up down logs build test migrate-up migrate-down run-local
+.PHONY: up down logs build test test-integration migrate-up migrate-down run-local
 
 up:            ## sobe db + migrações + api
 	docker compose up -d --build
@@ -18,6 +18,8 @@ build:
 test:
 	$(GO) test ./...
 
+test-integration:  ## testes contra o Postgres do docker compose (make up antes)
+	TEST_DATABASE_URL="$(DB_URL)" $(GO) test -count=1 -v -run Integration ./internal/adapters/postgres/
 
 migrate-up:
 	docker compose run --rm migrate

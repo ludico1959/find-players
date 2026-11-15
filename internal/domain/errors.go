@@ -12,6 +12,16 @@ var (
 	ErrEmailTaken         = errors.New("email já cadastrado")
 	ErrInvalidCredentials = errors.New("email ou senha inválidos")
 	ErrUnauthorized       = errors.New("não autenticado")
+	ErrForbidden          = errors.New("sem permissão")
+
+	ErrEventCancelled     = errors.New("evento cancelado")
+	ErrEventStarted       = errors.New("evento já começou")
+	ErrEventFull          = errors.New("evento lotado")
+	ErrGenderNotAllowed   = errors.New("gênero não permitido neste evento")
+	ErrGenderSpotsFull    = errors.New("não há mais vagas para o seu gênero neste evento misto")
+	ErrCategoryNotAllowed = errors.New("sua categoria não pode jogar neste evento (permitido: mesma categoria, uma acima ou uma abaixo)")
+	ErrAlreadyRegistered  = errors.New("você já está inscrito neste evento")
+	ErrNotRegistered      = errors.New("você não está inscrito neste evento")
 )
 
 // ValidationError agrupa erros de validação por campo, para o frontend exibir em formulários.
