@@ -41,6 +41,33 @@ type EventRepository interface {
 	Unregister(ctx context.Context, eventID, userID string, check func(domain.Event) error) error
 }
 
+// ChangePublisher recebe as mudanças de eventos já confirmadas no banco.
+// A implementação deve ser rápida e não bloquear a requisição (ex.: fila assíncrona).
+type ChangePublisher interface {
+	Publish(ctx context.Context, c domain.EventChange)
+}
+
+// ChangeHandler processa uma mudança (ex.: enviar push, avisar clientes WebSocket).
+type ChangeHandler interface {
+	Handle(ctx context.Context, c domain.EventChange) error
+}
+
+// PushTokenRepository guarda os tokens de push dos aparelhos de cada usuário.
+type PushTokenRepository interface {
+	// Save associa o token ao usuário (se o token já existia em outra conta, passa para esta).
+	Save(ctx context.Context, userID, token string) error
+	Delete(ctx context.Context, userID, token string) error
+	// DeleteTokens remove tokens inválidos, independentemente do usuário.
+	DeleteTokens(ctx context.Context, tokens []string) error
+	TokensForUsers(ctx context.Context, userIDs []string) ([]string, error)
+	TokensForAudience(ctx context.Context, a domain.Audience) ([]string, error)
+}
+
+// PushSender envia notificações push. Retorna os tokens que não são mais válidos.
+type PushSender interface {
+	Send(ctx context.Context, msgs []domain.PushMessage) (invalidTokens []string, err error)
+}
+
 // PasswordHasher gera e verifica hashes de senha.
 type PasswordHasher interface {
 	Hash(password string) (string, error)

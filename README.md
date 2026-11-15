@@ -44,5 +44,7 @@ Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
 | POST | `/events/{id}/registrations` | Bearer | inscrever-se |
 | DELETE | `/events/{id}/registrations/me` | Bearer | sair do evento |
 | GET | `/me/events` | Bearer | eventos criados e inscritos |
+| PUT | `/me/push-tokens` | Bearer | registra token Expo do aparelho |
+| DELETE | `/me/push-tokens` | Bearer | remove token (logout) |
 
 Plano e status das fases: [docs/ROADMAP.md](docs/ROADMAP.md).

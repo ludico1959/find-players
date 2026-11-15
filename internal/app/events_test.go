@@ -137,19 +137,41 @@ func (r *fakeEventRepo) Unregister(_ context.Context, eventID, userID string, ch
 
 // --- helpers ---
 
+type recordingPublisher struct {
+	mu      sync.Mutex
+	changes []domain.EventChange
+}
+
+func (p *recordingPublisher) Publish(_ context.Context, c domain.EventChange) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.changes = append(p.changes, c)
+}
+
+func (p *recordingPublisher) types() []domain.ChangeType {
+	var out []domain.ChangeType
+	for _, c := range p.changes {
+		out = append(out, c.Type)
+	}
+	return out
+}
+
 type eventFixture struct {
 	svc   *EventService
 	users *fakeUserRepo
 	repo  *fakeEventRepo
+	pub   *recordingPublisher
 }
 
 func newEventFixture() eventFixture {
 	users := newFakeUserRepo()
 	repo := newFakeEventRepo(users)
+	pub := &recordingPublisher{}
 	return eventFixture{
-		svc:   NewEventService(repo, users, func() time.Time { return testNow }),
+		svc:   NewEventService(repo, users, pub, func() time.Time { return testNow }),
 		users: users,
 		repo:  repo,
+		pub:   pub,
 	}
 }
 
@@ -406,5 +428,32 @@ func TestUpdate_CategoryMustFitParticipants(t *testing.T) {
 	in.Category = domain.CategoryE // jogador D pode jogar em E
 	if _, err := f.svc.Update(ctx, ev.ID, creator, in); err != nil {
 		t.Fatalf("mudança compatível deveria passar: %v", err)
+	}
+}
+
+func TestEventService_PublishesChanges(t *testing.T) {
+	f := newEventFixture()
+	ctx := context.Background()
+	creator, player := f.addUser(domain.GenderMasculino), f.addUser(domain.GenderFeminino)
+	f.users.byID[player] = func() domain.User { u := f.users.byID[player]; u.Name = "Bia"; return u }()
+
+	ev, _ := f.svc.Create(ctx, creator, eventInput(domain.EventLivre, 4), false)
+	_, _ = f.svc.Join(ctx, ev.ID, player)
+	_, _ = f.svc.Join(ctx, ev.ID, player) // falha (já inscrita): não publica
+	_ = f.svc.Leave(ctx, ev.ID, player)
+	_, _ = f.svc.Update(ctx, ev.ID, creator, eventInput(domain.EventLivre, 6))
+	_, _ = f.svc.Update(ctx, ev.ID, player, eventInput(domain.EventLivre, 6)) // falha (não é criador)
+	_ = f.svc.Cancel(ctx, ev.ID, creator)
+
+	want := "[event_created player_joined player_left event_updated event_cancelled]"
+	if got := fmt.Sprint(f.pub.types()); got != want {
+		t.Fatalf("mudanças publicadas:\n got %s\nwant %s", got, want)
+	}
+	joined := f.pub.changes[1]
+	if joined.ActorID != player || joined.ActorName != "Bia" || joined.Event.Registered() != 1 {
+		t.Errorf("player_joined deveria trazer ator e evento atualizado: %+v", joined)
+	}
+	if f.pub.changes[4].Event.Status != domain.EventCancelled {
+		t.Errorf("event_cancelled deveria trazer o evento já cancelado")
 	}
 }

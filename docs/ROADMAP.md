@@ -7,8 +7,9 @@
 | 1 | Esqueleto do projeto, docker-compose, Postgres, migrações, `/health` | ✅ Concluída (commit `7d28d85`) |
 | 2 | Autenticação: cadastro, login, JWT, middleware | ✅ Concluída |
 | 3 | Eventos e inscrições + regras de negócio + testes unitários | ✅ Concluída |
-| 4 | Notificações push (Expo Push) | ⏳ Próxima |
-| 5 | Documentação da API (OpenAPI/Swagger) | Pendente |
+| 4 | Notificações push (Expo Push) | ✅ Concluída |
+| 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ⏳ Próxima |
+| 6 | Documentação da API (OpenAPI/Swagger) | Pendente |
 
 ## Valores de domínio
 
@@ -60,13 +61,38 @@ e executa a regra de domínio dentro da transação. O teste de integração
 `TestIntegration_ConcurrentJoins_NeverOverbook` dispara 20 inscrições simultâneas num misto de
 4 vagas: com a trava entram exatamente 2 homens + 2 mulheres; sem a trava, entraram 7–9.
 
-## Fase 4 — Push
+## Fase 4 — Push ✅
 
-- Salvar token Expo do dispositivo no usuário
-- Port `Notifier` com adapter para a API do Expo
-- Notificar criador quando alguém se inscreve/sai; inscritos quando o evento é alterado/cancelado
+Rotas:
+- `PUT /me/push-tokens` `{"token": "ExponentPushToken[...]"}` — chamar após login (idempotente; um usuário pode ter vários aparelhos)
+- `DELETE /me/push-tokens` `{"token": "..."}` — chamar no logout
 
-## Fase 5 — Documentação
+Quem recebe:
+| Mudança | Destinatários | Exemplo |
+|---|---|---|
+| Jogo criado | jogadores elegíveis (gênero + faixa de categoria), exceto o criador | "Novo jogo C · Misto" / "sáb 21/11 às 19:00 em Arena Praia — 3 vagas" |
+| Alguém entrou | criador (se não foi ele) | "Nova inscrição" ou "Jogo completo!" |
+| Alguém saiu | criador (se não foi ele) | "Saída no seu jogo" |
+| Jogo editado / cancelado | inscritos, exceto quem fez a ação | "Jogo alterado" / "Jogo cancelado" |
+
+`data` de cada push: `{"type": "...", "event_id": "..."}` — o app usa para abrir a tela do evento.
+
+Arquitetura:
+- `EventService` publica `domain.EventChange` na porta `ChangePublisher` **após** a confirmação no banco
+- `dispatch.AsyncPublisher`: fila em memória + worker; nunca bloqueia a requisição; drena a fila no shutdown
+- `app.PushNotifier` (um `ChangeHandler`) decide destinatários e texto
+- Adapters `push.ExpoSender` (lotes de 100, remove tokens `DeviceNotRegistered`) e `push.LogSender`
+- Config: `PUSH_DRIVER=expo|log`, `EXPO_ACCESS_TOKEN` (opcional), `APP_TIMEZONE` (padrão America/Sao_Paulo)
+
+Limitações conhecidas: fila em memória (mudanças pendentes se perdem se o processo cair);
+recibos de entrega do Expo (push receipts) não são consultados; sem preferências de notificação por usuário.
+
+## Fase 5 — Tempo real (WebSocket)
+
+- Novo `ChangeHandler` (hub WebSocket) registrado no `AsyncPublisher`, sem alterar regras de negócio
+- App abre a conexão e recebe atualizações de vagas/status dos eventos exibidos
+
+## Fase 6 — Documentação
 
 - Especificação OpenAPI + Swagger UI servido pela API
 

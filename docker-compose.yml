@@ -35,6 +35,10 @@ services:
       # Valor padrão só para desenvolvimento. Em produção, defina JWT_SECRET no .env.
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
       JWT_TTL: ${JWT_TTL:-168h}
+      # expo = envia de verdade | log = só mostra no log (docker compose logs api)
+      PUSH_DRIVER: ${PUSH_DRIVER:-expo}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:

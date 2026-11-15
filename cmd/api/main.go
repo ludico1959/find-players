@@ -10,12 +10,16 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embute a base de fusos horários (imagem distroless não depende do sistema)
 
+	"find-players/internal/adapters/dispatch"
 	httpadapter "find-players/internal/adapters/http"
 	"find-players/internal/adapters/postgres"
+	"find-players/internal/adapters/push"
 	"find-players/internal/adapters/security"
 	"find-players/internal/app"
 	"find-players/internal/config"
+	"find-players/internal/ports"
 )
 
 func main() {
@@ -47,7 +51,23 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	users := postgres.NewUserRepository(pool)
-	eventService := app.NewEventService(postgres.NewEventRepository(pool), users, time.Now)
+	events := postgres.NewEventRepository(pool)
+	pushTokens := postgres.NewPushTokenRepository(pool)
+
+	var sender ports.PushSender = push.NewExpoSender(cfg.ExpoPushURL, cfg.ExpoAccessToken)
+	if cfg.PushDriver == "log" {
+		sender = push.NewLogSender(logger)
+	}
+	logger.Info("push configurado", "driver", cfg.PushDriver)
+
+	// Mudanças de eventos são processadas em segundo plano. Na fase 5 o hub WebSocket
+	// entra aqui como mais um handler.
+	publisher := dispatch.NewAsyncPublisher(logger, 1024,
+		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
+	)
+	defer publisher.Close() // roda depois do Shutdown do servidor: envia o que ficou na fila
+
+	eventService := app.NewEventService(events, users, publisher, time.Now)
 	authService, err := app.NewAuthService(
 		users,
 		security.NewBcryptHasher(0),
@@ -63,6 +83,7 @@ func run(logger *slog.Logger) error {
 			DB:     pool,
 			Auth:   authService,
 			Events: eventService,
+			Push:   app.NewPushTokenService(pushTokens),
 			Logger: logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,

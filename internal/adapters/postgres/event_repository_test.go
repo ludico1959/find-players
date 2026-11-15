@@ -56,7 +56,7 @@ func TestIntegration_ConcurrentJoins_NeverOverbook(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	users := NewUserRepository(pool)
-	svc := app.NewEventService(NewEventRepository(pool), users, time.Now)
+	svc := app.NewEventService(NewEventRepository(pool), users, nil, time.Now)
 
 	creator := createUser(t, users, domain.GenderMasculino)
 	ev, err := svc.Create(ctx, creator.ID, domain.EventInput{
@@ -122,7 +122,7 @@ func TestIntegration_ListFilters(t *testing.T) {
 	ctx := context.Background()
 	users := NewUserRepository(pool)
 	repo := NewEventRepository(pool)
-	svc := app.NewEventService(repo, users, time.Now)
+	svc := app.NewEventService(repo, users, nil, time.Now)
 
 	creator := createUser(t, users, domain.GenderFeminino)
 	base := time.Now().Add(72 * time.Hour).Truncate(time.Second)
