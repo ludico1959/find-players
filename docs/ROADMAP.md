@@ -10,7 +10,7 @@
 | 4 | Notificações push (Expo Push) | ✅ Concluída |
 | 4.1 | Lista de espera, remoção de jogador, motivo de cancelamento, prazo de 2h, perfil e conta | ✅ Concluída |
 | 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ✅ Concluída |
-| 6 | Documentação da API (OpenAPI/Swagger) | ⏳ Próxima |
+| 6 | Documentação da API (OpenAPI/Swagger) | ✅ Concluída |
 
 ## Valores de domínio
 
@@ -149,9 +149,23 @@ Ferramenta de teste/demonstração: `go run ./cmd/wscat -token <jwt> [-events id
 Limitação: o hub vive na memória do processo — com várias instâncias da API seria preciso um barramento
 compartilhado (ex.: Postgres LISTEN/NOTIFY ou Redis pub/sub).
 
-## Fase 6 — Documentação
+## Fase 6 — Documentação (OpenAPI) ✅
 
-- Especificação OpenAPI + Swagger UI servido pela API
+- Especificação: `api/openapi.yaml` (OpenAPI 3.0), embutida no binário.
+- `GET /docs`: Swagger UI (carregado da CDN jsDelivr) para explorar e testar as rotas
+  — use "Authorize" com o token do login. `GET /openapi.yaml`: a especificação crua
+  (serve para gerar cliente TypeScript no app, ex.: `openapi-typescript`).
+- A documentação não pode ficar desatualizada sem quebrar os testes:
+  - `TestRoutesMatchOpenAPI` (unitário): toda rota do router está na especificação e vice-versa;
+    rotas públicas batem com `security: []`. O router é uma tabela (`Deps.routes()`), fonte única das rotas.
+  - `TestContract_AllRoutesMatchOpenAPI` (integração, `internal/server`): percorre todas as rotas
+    contra a API real (Postgres) — sucessos e erros — e valida cada resposta contra a especificação:
+    status documentado, campos obrigatórios, tipos, enums e nenhum campo não documentado.
+    Também acusa rota documentada que o teste não exercitou.
+  - Validado por mutação: remover um campo, um valor de enum, trocar um status ou renomear uma rota
+    na especificação faz os testes falharem.
+- `internal/server`: a montagem da aplicação saiu do `main.go` para que o teste de contrato use exatamente
+  a mesma composição da API em produção.
 
 ## Como rodar
 
@@ -162,6 +176,8 @@ make down
 ```
 
 Testes: `go test ./...` (unitários) e, com o banco no ar,
-`TEST_DATABASE_URL=postgres://findplayers:findplayers@localhost:5432/findplayers?sslmode=disable go test -run Integration ./internal/adapters/postgres/`
+`TEST_DATABASE_URL=postgres://findplayers:findplayers@localhost:5432/findplayers?sslmode=disable go test ./...`
+(inclui integração dos repositórios e o teste de contrato OpenAPI). Regressão: `scripts/smoke.sh`.
+Documentação: http://localhost:8080/docs
 
 Observação: o `make` não está instalado nesta máquina (`sudo apt install make`). O Go está em `/usr/local/go/bin` — adicione ao PATH se `go` não for encontrado.

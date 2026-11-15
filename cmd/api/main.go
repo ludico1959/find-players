@@ -12,14 +12,9 @@ import (
 	"time"
 	_ "time/tzdata" // embute a base de fusos horários (imagem distroless não depende do sistema)
 
-	"find-players/internal/adapters/dispatch"
-	httpadapter "find-players/internal/adapters/http"
 	"find-players/internal/adapters/postgres"
-	"find-players/internal/adapters/push"
-	"find-players/internal/adapters/security"
-	"find-players/internal/app"
 	"find-players/internal/config"
-	"find-players/internal/ports"
+	"find-players/internal/server"
 )
 
 func main() {
@@ -45,53 +40,20 @@ func run(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	// Composition root: adapters concretos são injetados nos casos de uso via portas.
-	tokens, err := security.NewJWTIssuer(cfg.JWTSecret, cfg.JWTTTL)
+	app, err := server.New(cfg, pool, logger)
 	if err != nil {
 		return err
 	}
-	users := postgres.NewUserRepository(pool)
-	events := postgres.NewEventRepository(pool)
-	pushTokens := postgres.NewPushTokenRepository(pool)
-
-	var sender ports.PushSender = push.NewExpoSender(cfg.ExpoPushURL, cfg.ExpoAccessToken)
-	if cfg.PushDriver == "log" {
-		sender = push.NewLogSender(logger)
-	}
+	defer app.Close() // roda depois do Shutdown do servidor: processa as mudanças pendentes
 	logger.Info("push configurado", "driver", cfg.PushDriver)
 
-	hasher := security.NewBcryptHasher(0)
-	authService, err := app.NewAuthService(users, hasher, tokens)
-	if err != nil {
-		return err
-	}
-
-	// Mudanças de eventos são processadas em segundo plano por dois consumidores:
-	// notificações push e o hub WebSocket (tempo real).
-	hub := httpadapter.NewHub(authService, logger)
-	publisher := dispatch.NewAsyncPublisher(logger, 1024,
-		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
-		hub,
-	)
-	defer publisher.Close() // roda depois do Shutdown do servidor: envia o que ficou na fila
-
-	eventService := app.NewEventService(events, users, publisher, time.Now)
-
 	srv := &http.Server{
-		Addr: cfg.HTTPAddr,
-		Handler: httpadapter.NewRouter(httpadapter.Deps{
-			DB:      pool,
-			Auth:    authService,
-			Events:  eventService,
-			Push:    app.NewPushTokenService(pushTokens),
-			Account: app.NewAccountService(users, hasher, eventService),
-			Hub:     hub,
-			Logger:  logger,
-		}),
+		Addr:              cfg.HTTPAddr,
+		Handler:           app.Handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	// Shutdown não acompanha conexões WebSocket (hijacked): o hub as fecha explicitamente.
-	srv.RegisterOnShutdown(hub.Close)
+	srv.RegisterOnShutdown(app.Hub.Close)
 
 	errCh := make(chan error, 1)
 	go func() {

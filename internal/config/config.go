@@ -20,6 +20,8 @@ type Config struct {
 	ExpoAccessToken string
 	// Location é o fuso usado para exibir datas nas notificações.
 	Location *time.Location
+	// BcryptCost: 0 = padrão do bcrypt (10). Testes usam o mínimo para rodar rápido.
+	BcryptCost int
 }
 
 func Load() (Config, error) {

@@ -5,8 +5,11 @@ API em Go para organização de partidas de beach tennis. Arquitetura Ports and 
 ## Estrutura
 
 ```
-cmd/api/              composition root (monta dependências e sobe o servidor)
+api/                  especificação OpenAPI (openapi.yaml), embutida no binário
+cmd/api/              ponto de entrada (config, banco, servidor HTTP, desligamento)
+cmd/wscat/            cliente WebSocket de linha de comando (testes/demonstração)
 internal/
+  server/             composition root (monta adapters e casos de uso) + teste de contrato
   config/             leitura de variáveis de ambiente
   domain/             entidades e regras de negócio (sem dependências externas)
   ports/              interfaces (repositórios, serviços externos)
@@ -25,6 +28,8 @@ make up                  # sobe Postgres, aplica migrações e sobe a API
 curl localhost:8080/health
 ```
 
+Documentação interativa (Swagger UI): http://localhost:8080/docs — especificação em `api/openapi.yaml`.
+
 Teste de regressão de todas as rotas (com a API no ar): `scripts/smoke.sh` (requer `curl` e `jq`).
 
 Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
@@ -35,6 +40,8 @@ Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
 | Método | Rota | Auth | Descrição |
 |--------|------|------|-----------|
 | GET | `/health` | — | status da API e do banco |
+| GET | `/docs` | — | Swagger UI |
+| GET | `/openapi.yaml` | — | especificação OpenAPI |
 | POST | `/auth/register` | — | cadastro (`name`, `email`, `password`, `gender`, `category`) → `{token, user}` |
 | POST | `/auth/login` | — | login (`email`, `password`) → `{token, user}` |
 | GET | `/me` | Bearer | dados do usuário autenticado |

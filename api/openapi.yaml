@@ -1,0 +1,728 @@
+openapi: 3.0.3
+info:
+  title: Find Players API
+  version: 1.0.0
+  description: |
+    API do **Find Players**, aplicativo para organizar partidas de beach tennis.
+
+    ## Autenticação
+    Cadastre-se em `POST /auth/register` ou entre em `POST /auth/login` e envie o token em todas as
+    outras rotas: `Authorization: Bearer <token>`. O token expira em 7 dias (configurável).
+
+    ## Erros
+    Todas as respostas de erro têm o formato `{"error": {"code", "message", "fields"}}`.
+    `code` é estável e pode ser usado pelo app para decidir a mensagem; `fields` aparece em erros
+    de validação (422) com a mensagem de cada campo.
+
+    ## Regras principais
+    - **Gênero do evento:** `masculino`/`feminino` só aceitam jogadores do gênero; `livre` aceita todos;
+      `misto` são duplas de 1 homem + 1 mulher (vagas pares, cada gênero ocupa no máximo metade).
+    - **Categoria:** de A (mais alta) a E. O jogador entra em eventos da própria categoria, uma acima
+      ou uma abaixo (`allowed_categories`).
+    - **Desistência:** até 2 horas antes do início. O organizador pode remover jogadores a qualquer momento.
+    - **Lista de espera:** quando o evento está lotado. Ao abrir vaga, o primeiro elegível da fila entra
+      automaticamente e recebe uma notificação.
+
+    ## Tempo real
+    `GET /ws` abre um WebSocket que envia as mudanças dos eventos assinados. Veja a descrição da rota.
+servers:
+  - url: http://localhost:8080
+    description: Desenvolvimento (docker compose)
+tags:
+  - name: Saúde
+  - name: Autenticação
+  - name: Conta
+  - name: Eventos
+  - name: Inscrições
+  - name: Lista de espera
+  - name: Notificações
+  - name: Tempo real
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Saúde]
+      summary: Status da API e do banco
+      security: []
+      responses:
+        "200":
+          description: API e banco funcionando
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Banco indisponível
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /auth/register:
+    post:
+      tags: [Autenticação]
+      summary: Cadastro
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Usuário criado e autenticado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: "`email_taken`: email já cadastrado"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Autenticado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: "`invalid_credentials`: email ou senha inválidos (mesma resposta nos dois casos)"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /me:
+    get:
+      tags: [Conta]
+      summary: Dados do usuário autenticado
+      responses:
+        "200":
+          description: Usuário
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Conta]
+      summary: Edita o perfil
+      description: |
+        Campos ausentes não são alterados. Mudar gênero ou categoria é recusado (422) se deixar o
+        jogador incompatível com algum jogo futuro em que está inscrito.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProfileRequest" }
+      responses:
+        "200":
+          description: Perfil atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Conta]
+      summary: Exclui a conta
+      description: |
+        Exige a senha. Cancela os eventos futuros criados pelo usuário (avisando os inscritos), retira-o
+        dos jogos futuros (as vagas vão para a lista de espera) e anonimiza os dados pessoais (LGPD).
+        Tokens existentes deixam de funcionar e o email fica livre para um novo cadastro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordConfirmation" }
+      responses:
+        "204": { description: Conta excluída }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /me/password:
+    put:
+      tags: [Conta]
+      summary: Troca a senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "204": { description: Senha alterada }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /me/events:
+    get:
+      tags: [Eventos]
+      summary: Meus eventos
+      description: Eventos criados, inscritos e em lista de espera (inclui cancelados).
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/CategoryFilter"
+        - $ref: "#/components/parameters/GenderFilter"
+      responses:
+        "200":
+          description: Eventos do usuário
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyEvents" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /me/push-tokens:
+    put:
+      tags: [Notificações]
+      summary: Registra o token de push do aparelho
+      description: Chamar após o login e sempre que o token do Expo mudar. Idempotente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushTokenRequest" }
+      responses:
+        "204": { description: Token registrado }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Notificações]
+      summary: Remove o token de push (logout)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushTokenRequest" }
+      responses:
+        "204": { description: Token removido }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /events:
+    get:
+      tags: [Eventos]
+      summary: Calendário de eventos
+      description: Eventos abertos no intervalo (padrão próximos 31 dias, máximo 93), ordenados por data.
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/CategoryFilter"
+        - $ref: "#/components/parameters/GenderFilter"
+      responses:
+        "200":
+          description: Eventos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [Eventos]
+      summary: Cria um evento
+      description: Com `join=true` o criador já entra como jogador (precisa ser elegível).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEventRequest" }
+      responses:
+        "201":
+          description: Evento criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    get:
+      tags: [Eventos]
+      summary: Detalhes do evento
+      responses:
+        "200":
+          description: Evento com inscritos e lista de espera
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventDetails" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Eventos]
+      summary: Edita o evento (só o organizador)
+      description: |
+        Recusa edições que deixem inscritos incompatíveis (vagas, gênero ou categoria).
+        Se abrir vagas, a lista de espera é promovida automaticamente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: Evento atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Eventos]
+      summary: Cancela o evento (só o organizador)
+      description: Corpo opcional com o motivo. Inscritos e lista de espera são notificados.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CancelEventRequest" }
+      responses:
+        "204": { description: Evento cancelado }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /events/{id}/registrations:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [Inscrições]
+      summary: Inscreve o usuário no evento
+      responses:
+        "201":
+          description: Inscrito
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{id}/registrations/me:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    delete:
+      tags: [Inscrições]
+      summary: Desiste do evento
+      description: Permitido até 2 horas antes do início (`leave_deadline_passed`). A vaga vai para a lista de espera.
+      responses:
+        "204": { description: Inscrição removida }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{id}/registrations/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+      - name: userId
+        in: path
+        required: true
+        description: ID do jogador a remover
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Inscrições]
+      summary: Remove um jogador (só o organizador)
+      description: Permitido a qualquer momento antes do início. O jogador é notificado e a vaga vai para a lista de espera.
+      responses:
+        "200":
+          description: Jogador removido
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{id}/waitlist:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    post:
+      tags: [Lista de espera]
+      summary: Entra na lista de espera
+      description: Só quando não há vaga para o usuário (senão `event_has_spots`).
+      responses:
+        "201":
+          description: Na lista de espera
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /events/{id}/waitlist/me:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    delete:
+      tags: [Lista de espera]
+      summary: Sai da lista de espera
+      responses:
+        "204": { description: Removido da lista de espera }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /ws:
+    get:
+      tags: [Tempo real]
+      summary: WebSocket de mudanças em tempo real
+      description: |
+        Autenticação: header `Authorization: Bearer <token>` (no React Native:
+        `new WebSocket(url, null, { headers })`) ou `?token=<token>`.
+
+        **Cliente → servidor**
+        ```json
+        {"type": "subscribe",   "event_ids": ["<uuid>"]}
+        {"type": "subscribe",   "all": true}
+        {"type": "unsubscribe", "event_ids": ["<uuid>"]}
+        {"type": "unsubscribe", "all": true}
+        ```
+
+        **Servidor → cliente**
+        ```json
+        {"type": "subscribed", "event_ids": ["<uuid>"], "all": false}
+        {"type": "event_changed", "change": "player_joined", "actor_id": "<uuid>", "target_id": "", "event": {}}
+        {"type": "error", "message": "..."}
+        ```
+
+        `change`: `event_created`, `event_updated`, `event_cancelled`, `player_joined`, `player_left`,
+        `player_removed`, `waitlist_joined`, `waitlist_left`, `waitlist_promoted`.
+        `event` segue o schema `Event`, sem `is_registered`/`is_waitlisted` (compare `actor_id`/`target_id`
+        com o próprio ID). Ping a cada 30s; em queda, reconecte com backoff e recarregue a tela.
+      parameters:
+        - name: token
+          in: query
+          required: false
+          description: JWT, alternativa ao header Authorization
+          schema: { type: string }
+      responses:
+        "101": { description: Conexão WebSocket estabelecida }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    EventId:
+      name: id
+      in: path
+      required: true
+      description: ID do evento
+      schema: { type: string, format: uuid }
+    From:
+      name: from
+      in: query
+      description: Início do intervalo (RFC 3339). Padrão = agora.
+      schema: { type: string, format: date-time, example: "2026-11-01T00:00:00-03:00" }
+    To:
+      name: to
+      in: query
+      description: Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias.
+      schema: { type: string, format: date-time, example: "2026-12-01T00:00:00-03:00" }
+    CategoryFilter:
+      name: category
+      in: query
+      schema: { $ref: "#/components/schemas/Category" }
+    GenderFilter:
+      name: gender
+      in: query
+      schema: { $ref: "#/components/schemas/EventGender" }
+
+  responses:
+    BadRequest:
+      description: "`invalid_json` (corpo malformado ou campo desconhecido) ou `invalid_query`"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: "`unauthorized`: token ausente, inválido, expirado ou de conta excluída"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "`forbidden`: só o organizador pode realizar esta ação"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: "`not_found` (evento inexistente ou ID malformado) ou `player_not_registered`"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: |
+        Regra de negócio violada. Códigos: `event_full`, `gender_spots_full`, `gender_not_allowed`,
+        `category_not_allowed`, `already_registered`, `not_registered`, `event_cancelled`,
+        `event_started`, `leave_deadline_passed`, `already_waitlisted`, `not_waitlisted`, `event_has_spots`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: "`validation_error`: dados inválidos; `fields` traz a mensagem de cada campo"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: event_full }
+            message: { type: string, example: evento lotado }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+              example: { email: formato inválido }
+
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, enum: [ok, unhealthy] }
+        database: { type: string, enum: [up, down] }
+
+    Gender:
+      type: string
+      enum: [masculino, feminino]
+    EventGender:
+      type: string
+      enum: [masculino, feminino, misto, livre]
+    Category:
+      type: string
+      enum: [A, B, C, D, E]
+      description: Nível do jogador, de A (mais alto) a E.
+
+    User:
+      type: object
+      required: [id, name, email, gender, category, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Ana Souza }
+        email: { type: string, format: email, example: ana@example.com }
+        gender: { $ref: "#/components/schemas/Gender" }
+        category: { $ref: "#/components/schemas/Category" }
+        created_at: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string, description: JWT }
+        user: { $ref: "#/components/schemas/User" }
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password, gender, category]
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100, example: Ana Souza }
+        email: { type: string, format: email, example: ana@example.com }
+        password: { type: string, minLength: 8, description: "8 caracteres a 72 bytes", example: senhaforte }
+        gender: { $ref: "#/components/schemas/Gender" }
+        category: { $ref: "#/components/schemas/Category" }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, example: ana@example.com }
+        password: { type: string, example: senhaforte }
+
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, maxLength: 100 }
+        gender: { $ref: "#/components/schemas/Gender" }
+        category: { $ref: "#/components/schemas/Category" }
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      additionalProperties: false
+      properties:
+        current_password: { type: string }
+        new_password: { type: string, minLength: 8 }
+
+    PasswordConfirmation:
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        password: { type: string }
+
+    PushTokenRequest:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token: { type: string, example: "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]" }
+
+    EventInput:
+      type: object
+      required: [starts_at, category, gender, max_players, location]
+      additionalProperties: false
+      properties:
+        starts_at: { type: string, format: date-time, description: Deve ser no futuro, example: "2026-11-21T19:00:00-03:00" }
+        category: { $ref: "#/components/schemas/Category" }
+        gender: { $ref: "#/components/schemas/EventGender" }
+        max_players: { type: integer, minimum: 2, maximum: 64, description: "No misto: par e no mínimo 4", example: 4 }
+        location: { type: string, maxLength: 200, example: Arena Praia Clube }
+        description: { type: string, nullable: true, maxLength: 1000, example: Trazer bolas }
+
+    CreateEventRequest:
+      type: object
+      required: [starts_at, category, gender, max_players, location]
+      additionalProperties: false
+      properties:
+        starts_at: { type: string, format: date-time, example: "2026-11-21T19:00:00-03:00" }
+        category: { $ref: "#/components/schemas/Category" }
+        gender: { $ref: "#/components/schemas/EventGender" }
+        max_players: { type: integer, minimum: 2, maximum: 64, example: 4 }
+        location: { type: string, maxLength: 200, example: Arena Praia Clube }
+        description: { type: string, nullable: true, maxLength: 1000 }
+        join: { type: boolean, default: false, description: Inscreve o criador como jogador }
+
+    CancelEventRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, nullable: true, maxLength: 200, example: Previsão de chuva forte }
+
+    Event:
+      type: object
+      required: [id, creator, starts_at, category, allowed_categories, gender, max_players, registered_count,
+                 spots_left, location, description, status, cancel_reason, waitlist_count, is_registered,
+                 is_waitlisted, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        creator:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        starts_at: { type: string, format: date-time }
+        category: { $ref: "#/components/schemas/Category" }
+        allowed_categories:
+          type: array
+          description: Categorias de jogador que podem se inscrever
+          items: { $ref: "#/components/schemas/Category" }
+          example: [B, C, D]
+        gender: { $ref: "#/components/schemas/EventGender" }
+        max_players: { type: integer }
+        registered_count: { type: integer }
+        spots_left: { type: integer }
+        spots_left_by_gender:
+          type: object
+          description: Só em eventos `misto`
+          required: [masculino, feminino]
+          properties:
+            masculino: { type: integer }
+            feminino: { type: integer }
+        location: { type: string }
+        description: { type: string, nullable: true }
+        status: { type: string, enum: [open, cancelled] }
+        cancel_reason: { type: string, nullable: true }
+        waitlist_count: { type: integer }
+        is_registered: { type: boolean, description: O usuário autenticado está inscrito }
+        is_waitlisted: { type: boolean, description: O usuário autenticado está na lista de espera }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Participant:
+      type: object
+      required: [user_id, name, gender, category, registered_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        gender: { $ref: "#/components/schemas/Gender" }
+        category: { $ref: "#/components/schemas/Category" }
+        registered_at: { type: string, format: date-time }
+
+    WaitlistEntry:
+      type: object
+      required: [position, user_id, name, gender, category, joined_at]
+      properties:
+        position: { type: integer, minimum: 1 }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        gender: { $ref: "#/components/schemas/Gender" }
+        category: { $ref: "#/components/schemas/Category" }
+        joined_at: { type: string, format: date-time }
+
+    EventDetails:
+      allOf:
+        - $ref: "#/components/schemas/Event"
+        - type: object
+          required: [participants, waitlist]
+          properties:
+            participants:
+              type: array
+              items: { $ref: "#/components/schemas/Participant" }
+            waitlist:
+              type: array
+              items: { $ref: "#/components/schemas/WaitlistEntry" }
+
+    EventList:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+
+    MyEvents:
+      type: object
+      required: [created, joined, waitlisted]
+      properties:
+        created:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+        joined:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+        waitlisted:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
