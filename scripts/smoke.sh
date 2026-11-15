@@ -50,6 +50,10 @@ at() { date -u -d "$1" +%Y-%m-%dT%H:%M:00Z; }
 echo "== Saúde"
 req GET /health ""
 check "GET /health" 200 .status ok .database up
+req GET /docs ""
+check "GET /docs (Swagger UI)" 200
+req GET /openapi.yaml ""
+check "GET /openapi.yaml" 200
 
 echo "== Autenticação"
 ANA=$(register Ana feminino C)

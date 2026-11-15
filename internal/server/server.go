@@ -1,0 +1,74 @@
+// Package server é a composition root: monta adapters, casos de uso e o handler HTTP.
+// Usado pelo main e pelos testes de contrato, para que ambos testem a mesma montagem.
+package server
+
+import (
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"find-players/internal/adapters/dispatch"
+	httpadapter "find-players/internal/adapters/http"
+	"find-players/internal/adapters/postgres"
+	"find-players/internal/adapters/push"
+	"find-players/internal/adapters/security"
+	"find-players/internal/app"
+	"find-players/internal/config"
+	"find-players/internal/ports"
+)
+
+type Server struct {
+	Handler   http.Handler
+	Hub       *httpadapter.Hub
+	publisher *dispatch.AsyncPublisher
+}
+
+func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, error) {
+	tokens, err := security.NewJWTIssuer(cfg.JWTSecret, cfg.JWTTTL)
+	if err != nil {
+		return nil, err
+	}
+	users := postgres.NewUserRepository(pool)
+	events := postgres.NewEventRepository(pool)
+	pushTokens := postgres.NewPushTokenRepository(pool)
+
+	var sender ports.PushSender = push.NewExpoSender(cfg.ExpoPushURL, cfg.ExpoAccessToken)
+	if cfg.PushDriver == "log" {
+		sender = push.NewLogSender(logger)
+	}
+
+	hasher := security.NewBcryptHasher(cfg.BcryptCost)
+	authService, err := app.NewAuthService(users, hasher, tokens)
+	if err != nil {
+		return nil, err
+	}
+
+	// Mudanças de eventos são processadas em segundo plano por dois consumidores:
+	// notificações push e o hub WebSocket (tempo real).
+	hub := httpadapter.NewHub(authService, logger)
+	publisher := dispatch.NewAsyncPublisher(logger, 1024,
+		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
+		hub,
+	)
+
+	eventService := app.NewEventService(events, users, publisher, time.Now)
+
+	handler := httpadapter.NewRouter(httpadapter.Deps{
+		DB:      pool,
+		Auth:    authService,
+		Events:  eventService,
+		Push:    app.NewPushTokenService(pushTokens),
+		Account: app.NewAccountService(users, hasher, eventService),
+		Hub:     hub,
+		Logger:  logger,
+	})
+
+	return &Server{Handler: handler, Hub: hub, publisher: publisher}, nil
+}
+
+// Close processa as mudanças pendentes (push/WebSocket). Chamar após o servidor HTTP parar.
+func (s *Server) Close() {
+	s.publisher.Close()
+}

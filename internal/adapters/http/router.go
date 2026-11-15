@@ -28,40 +28,63 @@ type Deps struct {
 	Logger  *slog.Logger
 }
 
+// route é uma rota da API. A tabela abaixo é a fonte única das rotas: o teste
+// TestRoutesMatchOpenAPI garante que ela e api/openapi.yaml estejam sincronizadas.
+type route struct {
+	pattern      string // "MÉTODO /caminho"
+	handler      http.Handler
+	public       bool // sem autenticação
+	undocumented bool // fora da especificação OpenAPI (a própria documentação)
+}
+
+func (d Deps) routes() []route {
+	auth := authHandlers{auth: d.Auth}
+	ev := eventHandlers{events: d.Events}
+	push := pushHandlers{tokens: d.Push}
+	acc := accountHandlers{accounts: d.Account}
+	h := func(f http.HandlerFunc) http.Handler { return f }
+
+	return []route{
+		{pattern: "GET /health", handler: healthHandler(d.DB), public: true},
+		{pattern: "GET /docs", handler: h(docsUI), public: true, undocumented: true},
+		{pattern: "GET /openapi.yaml", handler: h(openAPISpec), public: true, undocumented: true},
+
+		{pattern: "POST /auth/register", handler: h(auth.register), public: true},
+		{pattern: "POST /auth/login", handler: h(auth.login), public: true},
+
+		{pattern: "GET /me", handler: h(auth.me)},
+		{pattern: "PATCH /me", handler: h(acc.updateProfile)},
+		{pattern: "DELETE /me", handler: h(acc.deleteAccount)},
+		{pattern: "PUT /me/password", handler: h(acc.changePassword)},
+		{pattern: "GET /me/events", handler: h(ev.myEvents)},
+		{pattern: "PUT /me/push-tokens", handler: h(push.register)},
+		{pattern: "DELETE /me/push-tokens", handler: h(push.unregister)},
+
+		{pattern: "GET /events", handler: h(ev.list)},
+		{pattern: "POST /events", handler: h(ev.create)},
+		{pattern: "GET /events/{id}", handler: h(ev.get)},
+		{pattern: "PUT /events/{id}", handler: h(ev.update)},
+		{pattern: "DELETE /events/{id}", handler: h(ev.cancel)},
+		{pattern: "POST /events/{id}/registrations", handler: h(ev.join)},
+		{pattern: "DELETE /events/{id}/registrations/me", handler: h(ev.leave)},
+		{pattern: "DELETE /events/{id}/registrations/{userId}", handler: h(ev.removePlayer)},
+		{pattern: "POST /events/{id}/waitlist", handler: h(ev.joinWaitlist)},
+		{pattern: "DELETE /events/{id}/waitlist/me", handler: h(ev.leaveWaitlist)},
+
+		// O hub autentica por conta própria (aceita também ?token=).
+		{pattern: "GET /ws", handler: d.Hub, public: true},
+	}
+}
+
 func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", healthHandler(d.DB))
-
-	auth := authHandlers{auth: d.Auth}
-	mux.HandleFunc("POST /auth/register", auth.register)
-	mux.HandleFunc("POST /auth/login", auth.login)
-	mux.HandleFunc("GET /me", requireAuth(d.Auth, auth.me))
-
-	ev := eventHandlers{events: d.Events}
-	protected := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, requireAuth(d.Auth, h)) }
-	protected("GET /events", ev.list)
-	protected("POST /events", ev.create)
-	protected("GET /events/{id}", ev.get)
-	protected("PUT /events/{id}", ev.update)
-	protected("DELETE /events/{id}", ev.cancel)
-	protected("POST /events/{id}/registrations", ev.join)
-	protected("DELETE /events/{id}/registrations/me", ev.leave)
-	protected("DELETE /events/{id}/registrations/{userId}", ev.removePlayer)
-	protected("POST /events/{id}/waitlist", ev.joinWaitlist)
-	protected("DELETE /events/{id}/waitlist/me", ev.leaveWaitlist)
-	protected("GET /me/events", ev.myEvents)
-
-	push := pushHandlers{tokens: d.Push}
-	protected("PUT /me/push-tokens", push.register)
-	protected("DELETE /me/push-tokens", push.unregister)
-
-	acc := accountHandlers{accounts: d.Account}
-	protected("PATCH /me", acc.updateProfile)
-	protected("PUT /me/password", acc.changePassword)
-	protected("DELETE /me", acc.deleteAccount)
-
-	mux.Handle("GET /ws", d.Hub)
-
+	for _, rt := range d.routes() {
+		handler := rt.handler
+		if !rt.public {
+			handler = requireAuth(d.Auth, rt.handler.ServeHTTP)
+		}
+		mux.Handle(rt.pattern, handler)
+	}
 	return logRequests(d.Logger, mux)
 }
 
