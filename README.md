@@ -27,3 +27,12 @@ curl localhost:8080/health
 
 Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
 `make run-local` (API fora do Docker, banco no Docker).
+
+## Rotas
+
+| Método | Rota | Auth | Descrição |
+|--------|------|------|-----------|
+| GET | `/health` | — | status da API e do banco |
+| POST | `/auth/register` | — | cadastro (`name`, `email`, `password`, `gender`, `category`) → `{token, user}` |
+| POST | `/auth/login` | — | login (`email`, `password`) → `{token, user}` |
+| GET | `/me` | Bearer | dados do usuário autenticado |
