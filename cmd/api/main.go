@@ -46,8 +46,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	users := postgres.NewUserRepository(pool)
+	eventService := app.NewEventService(postgres.NewEventRepository(pool), users, time.Now)
 	authService, err := app.NewAuthService(
-		postgres.NewUserRepository(pool),
+		users,
 		security.NewBcryptHasher(0),
 		tokens,
 	)
@@ -60,6 +62,7 @@ func run(logger *slog.Logger) error {
 		Handler: httpadapter.NewRouter(httpadapter.Deps{
 			DB:     pool,
 			Auth:   authService,
+			Events: eventService,
 			Logger: logger,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,

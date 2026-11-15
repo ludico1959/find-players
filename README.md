@@ -36,3 +36,13 @@ Outros comandos: `make down`, `make logs`, `make test`, `make migrate-down`,
 | POST | `/auth/register` | — | cadastro (`name`, `email`, `password`, `gender`, `category`) → `{token, user}` |
 | POST | `/auth/login` | — | login (`email`, `password`) → `{token, user}` |
 | GET | `/me` | Bearer | dados do usuário autenticado |
+| GET | `/events` | Bearer | calendário (`from`, `to`, `category`, `gender`) |
+| POST | `/events` | Bearer | cria evento (`join: true` inscreve o criador) |
+| GET | `/events/{id}` | Bearer | detalhes + inscritos |
+| PUT | `/events/{id}` | Bearer | edita (só criador) |
+| DELETE | `/events/{id}` | Bearer | cancela (só criador) |
+| POST | `/events/{id}/registrations` | Bearer | inscrever-se |
+| DELETE | `/events/{id}/registrations/me` | Bearer | sair do evento |
+| GET | `/me/events` | Bearer | eventos criados e inscritos |
+
+Plano e status das fases: [docs/ROADMAP.md](docs/ROADMAP.md).
