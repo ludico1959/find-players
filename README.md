@@ -1,5 +1,9 @@
 # Find Players — Backend
 
+[![CI](https://github.com/ludico1959/find-players/actions/workflows/ci.yml/badge.svg)](https://github.com/ludico1959/find-players/actions/workflows/ci.yml)
+
+Trabalho de Conclusão de Curso (TCC) — IFRS / TADS.
+
 API em Go para organização de partidas de beach tennis. Arquitetura Ports and Adapters.
 
 ## Estrutura
@@ -29,6 +33,9 @@ curl localhost:8080/health
 ```
 
 Documentação interativa (Swagger UI): http://localhost:8080/docs — especificação em `api/openapi.yaml`.
+
+CI (GitHub Actions, `.github/workflows/ci.yml`): gofmt, vet, `go mod tidy`, migrações up/down/up, testes
+unitários + integração + contrato OpenAPI com Postgres, e a stack completa no Docker Compose com o `smoke.sh`.
 
 Teste de regressão de todas as rotas (com a API no ar): `scripts/smoke.sh` (requer `curl` e `jq`).
 
