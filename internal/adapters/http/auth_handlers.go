@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"find-players/internal/app"
 	"find-players/internal/domain"
+	"find-players/internal/ports"
 )
 
 type userResponse struct {
@@ -49,7 +49,7 @@ type loginRequest struct {
 }
 
 type authHandlers struct {
-	auth *app.AuthService
+	auth ports.AuthUseCases
 }
 
 func (h authHandlers) register(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +105,7 @@ func userIDFrom(ctx context.Context) string {
 }
 
 // requireAuth exige header "Authorization: Bearer <token>" válido e injeta o ID do usuário no contexto.
-func requireAuth(auth *app.AuthService, next http.HandlerFunc) http.HandlerFunc {
+func requireAuth(auth ports.Authenticator, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
 		if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" {

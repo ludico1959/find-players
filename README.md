@@ -123,8 +123,8 @@ internal/
   server/             composition root (monta adapters e casos de uso) + teste de contrato
   config/             leitura de variáveis de ambiente
   domain/             entidades e regras de negócio (sem dependências externas)
-  ports/              interfaces (repositórios, serviços externos)
-  app/                casos de uso
+  ports/              portas: entrada (usecases.go: casos de uso) e saída (ports.go: banco, push, senhas, tokens)
+  app/                casos de uso (implementam as portas de entrada, usam só as de saída)
   adapters/
     http/             handlers, rotas, middlewares, WebSocket, Swagger UI
     postgres/         implementação dos repositórios
@@ -135,6 +135,30 @@ migrations/           migrações SQL (golang-migrate)
 scripts/smoke.sh      teste de regressão de todas as rotas
 docs/ROADMAP.md       fases, regras de negócio e decisões
 ```
+
+## Arquitetura (Ports and Adapters)
+
+```
+  ENTRADA                         NÚCLEO                              SAÍDA
+
+  http (REST, Swagger) ─┐                                    ┌─▶ postgres  (repositórios)
+                        ├─▶ ports/usecases.go                ├─▶ push      (Expo ou log)
+  http/Hub (WebSocket) ─┘        ▲ implementa                ├─▶ security  (bcrypt, JWT)
+                                 │                           └─▶ dispatch  (mudanças async → push, Hub)
+                               app ──▶ ports/ports.go ◀── implementam ──┘
+                                 │
+                                 ▼
+                               domain (entidades e regras, sem dependências)
+
+  server/: composition root, único pacote que conhece todos e faz a montagem
+```
+
+- `domain` não importa nada; `app` importa só `domain` e `ports`; adaptadores não importam uns aos outros.
+- Adaptadores de entrada dependem das interfaces de `ports/usecases.go`, nunca de `app` — por isso os
+  handlers são testados com dublês (`internal/adapters/http/handlers_test.go`).
+- Detalhes de fornecedores ficam nos adaptadores (ex.: o formato do token do Expo é validado por
+  `push`, através da porta `PushSender.ValidToken`).
+- Cada adaptador declara, em `ports.go`, as portas que implementa (verificado na compilação).
 
 ## Rotas
 

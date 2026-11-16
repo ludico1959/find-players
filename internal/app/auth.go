@@ -28,19 +28,14 @@ func NewAuthService(users ports.UserRepository, hasher ports.PasswordHasher, tok
 	return &AuthService{users: users, hasher: hasher, tokens: tokens, dummyHash: dummy}, nil
 }
 
-type AuthResult struct {
-	User  domain.User
-	Token string
-}
-
-func (s *AuthService) Register(ctx context.Context, in domain.NewUserInput) (AuthResult, error) {
+func (s *AuthService) Register(ctx context.Context, in domain.NewUserInput) (ports.AuthResult, error) {
 	if err := in.Validate(); err != nil {
-		return AuthResult{}, err
+		return ports.AuthResult{}, err
 	}
 
 	hash, err := s.hasher.Hash(in.Password)
 	if err != nil {
-		return AuthResult{}, fmt.Errorf("gerar hash da senha: %w", err)
+		return ports.AuthResult{}, fmt.Errorf("gerar hash da senha: %w", err)
 	}
 
 	u := domain.User{
@@ -51,35 +46,35 @@ func (s *AuthService) Register(ctx context.Context, in domain.NewUserInput) (Aut
 		Category:     in.Category,
 	}
 	if err := s.users.Create(ctx, &u); err != nil {
-		return AuthResult{}, err
+		return ports.AuthResult{}, err
 	}
 
 	token, err := s.tokens.Issue(u.ID)
 	if err != nil {
-		return AuthResult{}, fmt.Errorf("emitir token: %w", err)
+		return ports.AuthResult{}, fmt.Errorf("emitir token: %w", err)
 	}
-	return AuthResult{User: u, Token: token}, nil
+	return ports.AuthResult{User: u, Token: token}, nil
 }
 
-func (s *AuthService) Login(ctx context.Context, email, password string) (AuthResult, error) {
+func (s *AuthService) Login(ctx context.Context, email, password string) (ports.AuthResult, error) {
 	u, err := s.users.FindByEmail(ctx, domain.NormalizeEmail(email))
 	if errors.Is(err, domain.ErrNotFound) {
 		_ = s.hasher.Compare(s.dummyHash, password)
-		return AuthResult{}, domain.ErrInvalidCredentials
+		return ports.AuthResult{}, domain.ErrInvalidCredentials
 	}
 	if err != nil {
-		return AuthResult{}, err
+		return ports.AuthResult{}, err
 	}
 
 	if err := s.hasher.Compare(u.PasswordHash, password); err != nil {
-		return AuthResult{}, domain.ErrInvalidCredentials
+		return ports.AuthResult{}, domain.ErrInvalidCredentials
 	}
 
 	token, err := s.tokens.Issue(u.ID)
 	if err != nil {
-		return AuthResult{}, fmt.Errorf("emitir token: %w", err)
+		return ports.AuthResult{}, fmt.Errorf("emitir token: %w", err)
 	}
-	return AuthResult{User: u, Token: token}, nil
+	return ports.AuthResult{User: u, Token: token}, nil
 }
 
 // Authenticate valida o token e confirma que a conta ainda existe (não foi excluída).

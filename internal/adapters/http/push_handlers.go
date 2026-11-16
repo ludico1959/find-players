@@ -3,7 +3,7 @@ package http
 import (
 	"net/http"
 
-	"find-players/internal/app"
+	"find-players/internal/ports"
 )
 
 type pushTokenRequest struct {
@@ -11,7 +11,7 @@ type pushTokenRequest struct {
 }
 
 type pushHandlers struct {
-	tokens *app.PushTokenService
+	tokens ports.PushTokenUseCases
 }
 
 // register: PUT /me/push-tokens {"token": "ExponentPushToken[...]"} — idempotente.

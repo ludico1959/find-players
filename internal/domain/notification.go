@@ -1,9 +1,5 @@
 package domain
 
-import (
-	"strings"
-)
-
 // ChangeType identifica o que aconteceu com um evento.
 type ChangeType string
 
@@ -58,20 +54,4 @@ func (e Event) Audience() Audience {
 		}
 	}
 	return a
-}
-
-const pushTokenMaxLength = 255
-
-// IsExpoPushToken valida o formato do token gerado pelo Expo no aparelho,
-// ex.: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx].
-func IsExpoPushToken(t string) bool {
-	if len(t) > pushTokenMaxLength || !strings.HasSuffix(t, "]") {
-		return false
-	}
-	for _, prefix := range []string{"ExponentPushToken[", "ExpoPushToken["} {
-		if strings.HasPrefix(t, prefix) && len(t) > len(prefix)+1 {
-			return true
-		}
-	}
-	return false
 }

@@ -3,12 +3,12 @@ package http
 import (
 	"net/http"
 
-	"find-players/internal/app"
 	"find-players/internal/domain"
+	"find-players/internal/ports"
 )
 
 type accountHandlers struct {
-	accounts *app.AccountService
+	accounts ports.AccountUseCases
 }
 
 // updateProfileRequest: campos ausentes não são alterados.
