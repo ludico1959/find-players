@@ -18,8 +18,8 @@ build:
 test:
 	$(GO) test ./...
 
-test-integration:  ## testes contra o Postgres do docker compose (make up antes)
-	TEST_DATABASE_URL="$(DB_URL)" $(GO) test -count=1 -v -run Integration ./internal/adapters/postgres/
+test-integration:  ## unitários + integração + contrato OpenAPI (make up antes)
+	TEST_DATABASE_URL="$(DB_URL)" $(GO) test -count=1 ./...
 
 migrate-up:
 	docker compose run --rm migrate
