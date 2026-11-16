@@ -31,20 +31,6 @@ type noopPublisher struct{}
 
 func (noopPublisher) Publish(context.Context, domain.EventChange) {}
 
-// EventDetails é o evento com inscritos e lista de espera.
-type EventDetails struct {
-	Event        domain.Event
-	Participants []domain.Participant
-	Waitlist     []domain.WaitlistEntry
-}
-
-// MyEvents agrupa os eventos de um usuário.
-type MyEvents struct {
-	Created    []domain.Event
-	Joined     []domain.Event
-	Waitlisted []domain.Event
-}
-
 // Create cria um evento. Se join for true, o criador já entra como jogador
 // (desde que atenda às regras do evento, ex.: gênero e categoria).
 func (s *EventService) Create(ctx context.Context, creatorID string, in domain.EventInput, join bool) (domain.Event, error) {
@@ -81,20 +67,20 @@ func (s *EventService) Create(ctx context.Context, creatorID string, in domain.E
 	return created, nil
 }
 
-func (s *EventService) Get(ctx context.Context, id, viewerID string) (EventDetails, error) {
+func (s *EventService) Get(ctx context.Context, id, viewerID string) (ports.EventDetails, error) {
 	ev, err := s.events.FindByID(ctx, id, viewerID)
 	if err != nil {
-		return EventDetails{}, err
+		return ports.EventDetails{}, err
 	}
 	participants, err := s.events.ListParticipants(ctx, id)
 	if err != nil {
-		return EventDetails{}, err
+		return ports.EventDetails{}, err
 	}
 	waitlist, err := s.events.ListWaitlist(ctx, id)
 	if err != nil {
-		return EventDetails{}, err
+		return ports.EventDetails{}, err
 	}
-	return EventDetails{Event: ev, Participants: participants, Waitlist: waitlist}, nil
+	return ports.EventDetails{Event: ev, Participants: participants, Waitlist: waitlist}, nil
 }
 
 func (s *EventService) List(ctx context.Context, f domain.EventFilter) ([]domain.Event, error) {
@@ -106,29 +92,29 @@ func (s *EventService) List(ctx context.Context, f domain.EventFilter) ([]domain
 
 // MyEvents retorna os eventos criados pelo usuário, aqueles em que está inscrito
 // e aqueles em que está na lista de espera.
-func (s *EventService) MyEvents(ctx context.Context, userID string, f domain.EventFilter) (MyEvents, error) {
+func (s *EventService) MyEvents(ctx context.Context, userID string, f domain.EventFilter) (ports.MyEvents, error) {
 	f.ViewerID = userID
 	f.IncludeCancelled = true // o usuário precisa ver que um evento dele foi cancelado
 	if err := f.Normalize(s.now()); err != nil {
-		return MyEvents{}, err
+		return ports.MyEvents{}, err
 	}
 
-	var res MyEvents
+	var res ports.MyEvents
 	var err error
 	cf := f
 	cf.CreatorID = userID
 	if res.Created, err = s.events.List(ctx, cf); err != nil {
-		return MyEvents{}, err
+		return ports.MyEvents{}, err
 	}
 	jf := f
 	jf.ParticipantID = userID
 	if res.Joined, err = s.events.List(ctx, jf); err != nil {
-		return MyEvents{}, err
+		return ports.MyEvents{}, err
 	}
 	wf := f
 	wf.WaitlistUserID = userID
 	if res.Waitlisted, err = s.events.List(ctx, wf); err != nil {
-		return MyEvents{}, err
+		return ports.MyEvents{}, err
 	}
 	return res, nil
 }

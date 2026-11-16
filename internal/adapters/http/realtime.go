@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"find-players/internal/domain"
+	"find-players/internal/ports"
 )
 
 // Protocolo WebSocket (GET /ws):
@@ -41,15 +42,10 @@ const (
 	wsMaxSubscription = 500      // eventos acompanhados por conexão
 )
 
-// Authenticator valida o token do usuário (implementado por app.AuthService).
-type Authenticator interface {
-	Authenticate(ctx context.Context, token string) (string, error)
-}
-
 // Hub mantém as conexões WebSocket e repassa as mudanças de eventos a quem as acompanha.
-// Implementa ports.ChangeHandler.
+// É ao mesmo tempo adaptador de entrada (conexões dos clientes) e de saída (ports.ChangeHandler).
 type Hub struct {
-	auth   Authenticator
+	auth   ports.Authenticator
 	logger *slog.Logger
 
 	mu      sync.RWMutex
@@ -57,7 +53,7 @@ type Hub struct {
 	closed  bool
 }
 
-func NewHub(auth Authenticator, logger *slog.Logger) *Hub {
+func NewHub(auth ports.Authenticator, logger *slog.Logger) *Hub {
 	return &Hub{auth: auth, logger: logger, clients: map[*wsClient]struct{}{}}
 }
 

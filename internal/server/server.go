@@ -59,7 +59,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 		DB:      pool,
 		Auth:    authService,
 		Events:  eventService,
-		Push:    app.NewPushTokenService(pushTokens),
+		Push:    app.NewPushTokenService(pushTokens, sender),
 		Account: app.NewAccountService(users, hasher, eventService),
 		Hub:     hub,
 		Logger:  logger,

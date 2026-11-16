@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"find-players/internal/app"
+	"find-players/internal/ports"
 )
 
 // Pinger é a dependência mínima usada pelo health check.
@@ -20,10 +20,10 @@ type Pinger interface {
 
 type Deps struct {
 	DB      Pinger
-	Auth    *app.AuthService
-	Events  *app.EventService
-	Push    *app.PushTokenService
-	Account *app.AccountService
+	Auth    ports.AuthUseCases
+	Events  ports.EventUseCases
+	Push    ports.PushTokenUseCases
+	Account ports.AccountUseCases
 	Hub     *Hub
 	Logger  *slog.Logger
 }

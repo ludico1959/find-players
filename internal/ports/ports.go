@@ -1,5 +1,9 @@
 // Package ports define as interfaces (portas) entre a aplicação e o mundo externo.
-// Os adapters implementam essas interfaces; a camada app depende apenas delas.
+//
+//   - Portas de saída (este arquivo): o que a aplicação precisa do mundo externo
+//     (banco, push, senhas, tokens). Implementadas pelos adaptadores de saída.
+//   - Portas de entrada (usecases.go): o que a aplicação oferece. Implementadas
+//     por internal/app e usadas pelos adaptadores de entrada (HTTP, WebSocket).
 package ports
 
 import (
@@ -69,6 +73,8 @@ type PushTokenRepository interface {
 // PushSender envia notificações push. Retorna os tokens que não são mais válidos.
 type PushSender interface {
 	Send(ctx context.Context, msgs []domain.PushMessage) (invalidTokens []string, err error)
+	// ValidToken diz se o token do aparelho tem o formato aceito pelo serviço de push.
+	ValidToken(token string) bool
 }
 
 // PasswordHasher gera e verifica hashes de senha.

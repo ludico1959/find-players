@@ -41,6 +41,8 @@ type fakeSender struct {
 	invalid []string
 }
 
+func (s *fakeSender) ValidToken(t string) bool { return strings.HasPrefix(t, "tok-") }
+
 func (s *fakeSender) Send(_ context.Context, msgs []domain.PushMessage) ([]string, error) {
 	s.sent = append(s.sent, msgs...)
 	return s.invalid, nil

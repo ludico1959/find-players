@@ -96,7 +96,7 @@ check "registrar token" 204
 req PUT /me/push-tokens "$ANA" "{\"token\":\"ExponentPushToken[smoke-ana-$R]\"}"
 check "registrar token de novo (idempotente)" 204
 req PUT /me/push-tokens "$ANA" '{"token":"xyz"}'
-check "token inválido" 422 .error.fields.token "token do Expo inválido"
+check "token inválido" 422 .error.fields.token "token de push inválido"
 
 echo "== Eventos: criação e validação"
 WHEN=$(at '+3 days 19:00')

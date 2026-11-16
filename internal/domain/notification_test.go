@@ -2,25 +2,8 @@ package domain
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 )
-
-func TestIsExpoPushToken(t *testing.T) {
-	valid := []string{"ExponentPushToken[abc123]", "ExpoPushToken[xyz]"}
-	invalid := []string{"", "abc", "ExponentPushToken[]", "ExponentPushToken[abc", "FakeToken[abc]",
-		"ExponentPushToken[" + strings.Repeat("a", 300) + "]"}
-	for _, tok := range valid {
-		if !IsExpoPushToken(tok) {
-			t.Errorf("%q deveria ser válido", tok)
-		}
-	}
-	for _, tok := range invalid {
-		if IsExpoPushToken(tok) {
-			t.Errorf("%q deveria ser inválido", tok)
-		}
-	}
-}
 
 func TestEvent_Audience(t *testing.T) {
 	tests := []struct {

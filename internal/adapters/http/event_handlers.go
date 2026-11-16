@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"find-players/internal/app"
 	"find-players/internal/domain"
+	"find-players/internal/ports"
 )
 
 type eventRequest struct {
@@ -132,7 +132,7 @@ type cancelEventRequest struct {
 }
 
 type eventHandlers struct {
-	events *app.EventService
+	events ports.EventUseCases
 }
 
 func (h eventHandlers) list(w http.ResponseWriter, r *http.Request) {
