@@ -56,6 +56,7 @@ function RootNavigator() {
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
+        <Stack.Screen name="recuperar-senha" />
       </Stack.Protected>
     </Stack>
   );

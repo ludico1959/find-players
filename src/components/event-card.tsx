@@ -28,7 +28,6 @@ export function EventCard({ event, showDate }: { event: Event; showDate?: boolea
         styles.card,
         { backgroundColor: theme.backgroundElement },
         pressed && styles.pressed,
-        cancelled && styles.cancelled,
       ]}>
       <View style={{ width: showDate ? 76 : 52 }}>
         {showDate && (

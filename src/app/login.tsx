@@ -67,6 +67,17 @@ export default function LoginScreen() {
 
       <Button title="Entrar" onPress={submit} loading={loading} />
 
+      <View style={styles.forgot}>
+        <Link
+          href={{
+            pathname: '/recuperar-senha',
+            params: email.trim() ? { email: email.trim() } : {},
+          }}
+          replace>
+          <ThemedText type="linkPrimary">Esqueci minha senha</ThemedText>
+        </Link>
+      </View>
+
       <View style={styles.footer}>
         <ThemedText type="small" themeColor="textSecondary">
           Ainda não tem conta?
@@ -81,6 +92,7 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.two, marginBottom: Spacing.three },
+  forgot: { alignItems: 'center' },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',

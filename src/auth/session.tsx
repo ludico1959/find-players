@@ -31,6 +31,8 @@ type Session = {
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (input: RegisterInput) => Promise<void>;
+  /** Redefine a senha com o código recebido por email e já entra no app. */
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Atualiza os dados do usuário em memória (ex.: depois de editar o perfil). */
   setUser: (user: User) => void;
@@ -99,6 +101,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
       signIn: async (email, password) =>
         start(await api<AuthResponse>('POST', '/auth/login', { email, password })),
       signUp: async (input) => start(await api<AuthResponse>('POST', '/auth/register', input)),
+      resetPassword: async (email, code, newPassword) =>
+        start(
+          await api<AuthResponse>('POST', '/auth/password/reset', {
+            email,
+            code,
+            new_password: newPassword,
+          }),
+        ),
       signOut: clear,
       setUser,
       replaceToken: async (token) => {

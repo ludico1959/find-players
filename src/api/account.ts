@@ -20,3 +20,8 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 
 // DELETE /me — exige a senha; cancela os jogos que criei, me tira dos jogos e anonimiza os dados.
 export const deleteAccount = (password: string) => api<void>('DELETE', '/me', { password });
+
+// POST /auth/password/forgot — envia um código de 6 dígitos (válido por 15 min) se o email
+// existir. A resposta é a mesma exista o email ou não (não revela quem tem conta).
+export const forgotPassword = (email: string) =>
+  api<void>('POST', '/auth/password/forgot', { email });
