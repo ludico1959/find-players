@@ -14,7 +14,7 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
 ## 1. Frontend (React Native)
 
 - [x] Preparar o ambiente: Node.js 26 LTS (via `nvm`) e Expo Web
-- [ ] Emulador Android (Android Studio) ou celular Android — para testar o app fora do navegador
+- [x] Celular com o app **Expo Go** (mesmo Wi-Fi do computador; `EXPO_PUBLIC_API_URL` com o IP do computador em `find-players-app/.env.local`)
 - [x] Criar/organizar o projeto do app: `../find-players-app` (Expo SDK 58, TypeScript, Expo Router)
 - [x] Apontar o app para a API: `src/api/config.ts` escolhe `http://localhost:8080` (web) ou `http://10.0.2.2:8080` (Android); `EXPO_PUBLIC_API_URL` sobrescreve. Cliente em `src/api/client.ts`; tipos gerados do OpenAPI com `npm run api:types`
 - [x] Integrar as telas, uma por vez:
@@ -27,7 +27,7 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
   - [x] Recuperar senha (código aparece em `docker compose logs api`)
   - [x] Atualização em tempo real (`ws://.../ws?token=...`): calendário, meus jogos e detalhes se atualizam sozinhos; reconexão automática
   - [x] Avisos dentro do app, no lugar das notificações push (ver decisão abaixo)
-- [ ] Testar o fluxo completo no emulador/celular
+- [x] Testar o fluxo completo no celular (22/11/2026)
 
 > **Decisão (22/11/2026): avisos dentro do app em vez de notificações push.**
 > O push exige uma *development build* do Expo instalada num Android (não funciona no navegador
@@ -44,6 +44,8 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
 - [ ] Cadastrar os locais reais (nova migração) e desativar os de exemplo — receita no README
 - [ ] Configurar email real (SMTP) para a recuperação de senha
 - [x] Criar dados de demonstração para a apresentação: `scripts/seed.sh` (senha `demo1234`)
+- [ ] Na véspera da apresentação: zerar o banco e rodar o seed de novo (os jogos do seed são marcados para os dias seguintes à execução):
+  `docker compose down -v && docker compose up -d && scripts/seed.sh`
 
 ## 3. Publicação
 
