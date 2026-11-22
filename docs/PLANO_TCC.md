@@ -6,18 +6,18 @@ Marque os itens (`[x]`) conforme for concluindo.
 ## ✅ Concluído: backend
 
 API em Go + PostgreSQL (Ports and Adapters, Docker Compose): cadastro e login, jogos,
-inscrições, lista de espera, locais pré-cadastrados, notificações push, tempo real
-(WebSocket), recuperação de senha, testes automatizados (unitários, integração, contrato
+inscrições, lista de espera, locais pré-cadastrados, notificações push (prontas na API, não
+usadas pelo app — ver decisão abaixo), tempo real (WebSocket), recuperação de senha, testes automatizados (unitários, integração, contrato
 OpenAPI e smoke com 100 verificações) e documentação (Swagger em `/docs`).
 Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
 
 ## 1. Frontend (React Native)
 
 - [x] Preparar o ambiente: Node.js 26 LTS (via `nvm`) e Expo Web
-- [ ] Emulador Android (Android Studio) — pode ficar para depois; necessário para push
+- [ ] Emulador Android (Android Studio) ou celular Android — para testar o app fora do navegador
 - [x] Criar/organizar o projeto do app: `../find-players-app` (Expo SDK 58, TypeScript, Expo Router)
 - [x] Apontar o app para a API: `src/api/config.ts` escolhe `http://localhost:8080` (web) ou `http://10.0.2.2:8080` (Android); `EXPO_PUBLIC_API_URL` sobrescreve. Cliente em `src/api/client.ts`; tipos gerados do OpenAPI com `npm run api:types`
-- [ ] Integrar as telas, uma por vez:
+- [x] Integrar as telas, uma por vez:
   - [x] Paleta "praia ao meio-dia" (mar `#0B6E79`, areia `#FAF6EE`, bola `#FF8A1F`) em `src/constants/theme.ts`, só tema claro
   - [x] Cadastro e login (token no `expo-secure-store`; `localStorage` na web), sessão validada com `GET /me`, rotas protegidas, perfil com "Sair"
   - [x] Calendário de jogos, com filtros e locais (`GET /events`, `GET /venues`): agrupado por dia, busca, "Só jogos que posso jogar", filtros de local/categoria/gênero, puxar para atualizar
@@ -26,8 +26,18 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
   - [x] Meus jogos e perfil (editar, trocar senha, excluir conta)
   - [x] Recuperar senha (código aparece em `docker compose logs api`)
   - [x] Atualização em tempo real (`ws://.../ws?token=...`): calendário, meus jogos e detalhes se atualizam sozinhos; reconexão automática
-  - [ ] Notificações push (exige *development build* do Expo e `PUSH_DRIVER=expo`)
+  - [x] Avisos dentro do app, no lugar das notificações push (ver decisão abaixo)
 - [ ] Testar o fluxo completo no emulador/celular
+
+> **Decisão (22/11/2026): avisos dentro do app em vez de notificações push.**
+> O push exige uma *development build* do Expo instalada num Android (não funciona no navegador
+> nem no Expo Go), além de credenciais do Expo/Firebase. Para o escopo do TCC, o app mostra
+> **avisos dentro do próprio app**, recebidos pelo WebSocket que já existia: uma faixa no topo de
+> qualquer tela quando algo envolve o usuário (vaga aberta para quem estava na espera, jogo
+> cancelado ou alterado, alguém entrou ou saiu de um jogo que ele organiza); tocar abre o jogo.
+> **Limitação:** só com o app aberto — o que acontecer com ele fechado aparece no estado atual
+> de "Meus jogos", mas sem aviso. O envio de push **continua implementado na API**
+> (`PUSH_DRIVER`, `PUT /me/push-tokens`); integrá-lo ao app fica como trabalho futuro.
 
 ## 2. Ajustes finais do backend
 
@@ -49,11 +59,11 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
 ## 5. Escrita da monografia
 
 - [ ] **Introdução:** problema (achar parceiros e completar jogos), objetivos, justificativa
-- [ ] **Referencial teórico:** apps semelhantes, arquitetura Ports and Adapters, REST, WebSocket, notificações push
+- [ ] **Referencial teórico:** apps semelhantes, arquitetura Ports and Adapters, REST, WebSocket (tempo real e avisos dentro do app)
 - [ ] **Metodologia:** etapas, ferramentas, como os testes foram feitos
-- [ ] **Desenvolvimento:** requisitos, regras de negócio, arquitetura, banco de dados, telas (aproveitar `ARQUITETURA.md` e seus diagramas)
+- [ ] **Desenvolvimento:** requisitos, regras de negócio, arquitetura, banco de dados, telas (aproveitar `ARQUITETURA.md` e seus diagramas); explicar a troca do push por avisos dentro do app
 - [ ] **Resultados:** testes automatizados (100 verificações, contrato da API) e avaliação dos usuários
-- [ ] **Conclusão e trabalhos futuros:** confirmação de email, histórico de notificações, avaliação de jogadores, chat
+- [ ] **Conclusão e trabalhos futuros:** notificações push no app (a API já envia), histórico de notificações, confirmação de email, avaliação de jogadores, chat
 
 ## 6. Apresentação
 
@@ -66,4 +76,4 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
 
 ---
 
-**Próximo passo:** etapa 1 (frontend).
+**Próximo passo:** testar no Android (etapa 1) e ajustes finais do backend (etapa 2).

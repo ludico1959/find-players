@@ -66,6 +66,12 @@ e executa a regra de domínio dentro da transação. O teste de integração
 
 ## Fase 4 — Push ✅
 
+> **Uso no app (decisão de 22/11/2026):** o app **não** integra o push. No lugar dele, mostra
+> avisos dentro do próprio app, recebidos pelo WebSocket (fase 5), porque o push exige uma
+> *development build* do Expo instalada num Android. A API continua enviando push normalmente
+> (com `PUSH_DRIVER=log`, só no log); integrar ao app é trabalho futuro. Detalhes em
+> `docs/PLANO_TCC.md`.
+
 Rotas:
 - `PUT /me/push-tokens` `{"token": "ExponentPushToken[...]"}` — chamar após login (idempotente; um usuário pode ter vários aparelhos)
 - `DELETE /me/push-tokens` `{"token": "..."}` — chamar no logout

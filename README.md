@@ -46,6 +46,10 @@ curl localhost:8080/health
 > O `.env.example` vem com `MAIL_DRIVER=log`: os emails de recuperação de senha **não são enviados**,
 > aparecem em `docker compose logs -f api` (com o código). Com `PUSH_DRIVER=expo` as notificações são
 > enviadas de verdade; para só vê-las no log, troque para `PUSH_DRIVER=log` no `.env`.
+>
+> **Push e o app:** o app atual não registra aparelhos para push (`PUT /me/push-tokens`); ele avisa
+> o usuário **dentro do app**, pelo WebSocket. O envio de push continua implementado na API para
+> uma integração futura (ver `docs/PLANO_TCC.md`).
 > Para produção, veja [Variáveis de ambiente](#variáveis-de-ambiente).
 
 ### 3. Explorar a API
