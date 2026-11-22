@@ -2,6 +2,7 @@ import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 
 import { SessionProvider, useSession } from '@/auth/session';
 import { Colors } from '@/constants/theme';
+import { InAppNotifications } from '@/realtime/notifications';
 import { RealtimeProvider } from '@/realtime/realtime';
 
 // Mantém a tela de abertura até sabermos se há usuário logado.
@@ -49,18 +50,22 @@ function RootNavigator() {
   SplashScreen.hide();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!user}>
-        <Stack.Screen name="(app)" />
-        <Stack.Screen name="evento/[id]" options={{ ...withHeader, title: 'Detalhes do jogo' }} />
-        <Stack.Screen name="novo-jogo" options={{ ...withHeader, title: 'Criar jogo' }} />
-        <Stack.Screen name="editar-jogo/[id]" options={{ ...withHeader, title: 'Editar jogo' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!user}>
-        <Stack.Screen name="login" />
-        <Stack.Screen name="register" />
-        <Stack.Screen name="recuperar-senha" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!!user}>
+          <Stack.Screen name="(app)" />
+          <Stack.Screen name="evento/[id]" options={{ ...withHeader, title: 'Detalhes do jogo' }} />
+          <Stack.Screen name="novo-jogo" options={{ ...withHeader, title: 'Criar jogo' }} />
+          <Stack.Screen name="editar-jogo/[id]" options={{ ...withHeader, title: 'Editar jogo' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!user}>
+          <Stack.Screen name="login" />
+          <Stack.Screen name="register" />
+          <Stack.Screen name="recuperar-senha" />
+        </Stack.Protected>
+      </Stack>
+      {/* Avisos dentro do app (substituem as notificações push), por cima de qualquer tela. */}
+      {user && <InAppNotifications />}
+    </>
   );
 }
