@@ -31,6 +31,7 @@ import { FilterRow } from '@/components/ui/filter-row';
 import { CATEGORY_OPTIONS, EVENT_GENDER_OPTIONS } from '@/constants/labels';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLiveReload, useRealtime } from '@/realtime/realtime';
 import { dayKey, dayTitle } from '@/utils/dates';
 
 type Section = { key: string; title: string; data: Event[] };
@@ -84,6 +85,10 @@ export default function GamesScreen() {
     }, [load]),
   );
 
+  // Tempo real: jogo criado, alterado, cancelado ou com vaga mudando → recarrega.
+  useLiveReload('all', load);
+  const { connected } = useRealtime();
+
   // Locais: carregados uma vez (lista fechada, muda raramente).
   useEffect(() => {
     listVenues()
@@ -115,7 +120,17 @@ export default function GamesScreen() {
     <View style={styles.header}>
       <View style={styles.titleRow}>
         <View style={styles.flex}>
-          <ThemedText type="subtitle">Jogos</ThemedText>
+          <View style={styles.titleLine}>
+            <ThemedText type="subtitle">Jogos</ThemedText>
+            {connected && (
+              <View style={styles.live} accessibilityLabel="Atualização em tempo real ativa">
+                <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
+                <ThemedText type="small" themeColor="success">
+                  ao vivo
+                </ThemedText>
+              </View>
+            )}
+          </View>
           <ThemedText themeColor="textSecondary">
             Olá, {firstName}! Encontre um jogo com vaga.
           </ThemedText>
@@ -296,6 +311,9 @@ const styles = StyleSheet.create({
     paddingBottom: BottomTabInset + Spacing.four,
   },
   header: { gap: Spacing.three, marginBottom: Spacing.two },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  live: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  liveDot: { width: 8, height: 8, borderRadius: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   create: {
     minHeight: 44,

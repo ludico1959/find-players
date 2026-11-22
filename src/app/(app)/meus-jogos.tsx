@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLiveReload } from '@/realtime/realtime';
 
 type Section = { key: string; title: string; data: Event[] };
 
@@ -43,6 +44,8 @@ export default function MyEventsScreen() {
       load();
     }, [load]),
   );
+  // Tempo real: qualquer mudança em jogos recarrega a lista.
+  useLiveReload('all', load);
 
   async function refresh() {
     setRefreshing(true);

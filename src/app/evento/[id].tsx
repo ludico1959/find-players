@@ -1,5 +1,5 @@
 import { router, Stack, useCanGoBack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -29,6 +29,7 @@ import { TextField } from '@/components/ui/text-field';
 import { genderLabel } from '@/constants/labels';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { describeChange, useEventChanges } from '@/realtime/realtime';
 import { confirm } from '@/utils/confirm';
 import { dayTitle, formatTime } from '@/utils/dates';
 import { ineligibleReason, LEAVE_DEADLINE_MS, spotsFor } from '@/utils/eligibility';
@@ -60,6 +61,19 @@ export default function EventScreen() {
       load();
     }, [load]),
   );
+
+  // Tempo real: quando este jogo muda (alguém entra, sai, edita…), recarrega e avisa por 5 s.
+  const [live, setLive] = useState<string | null>(null);
+  useEventChanges(id, (change) => {
+    const msg = change && user ? describeChange(change, user.id) : null;
+    if (msg) setLive(msg);
+    load();
+  });
+  useEffect(() => {
+    if (!live) return;
+    const t = setTimeout(() => setLive(null), 5000);
+    return () => clearTimeout(t);
+  }, [live]);
 
   // Executa uma ação (entrar, sair…) e recarrega o jogo, mostrando o erro da API se houver.
   async function run(action: () => Promise<unknown>) {
@@ -164,6 +178,14 @@ export default function EventScreen() {
         </View>
 
         {/* O que o usuário pode fazer */}
+        {live && (
+          <View
+            accessibilityRole="alert"
+            aria-live="polite"
+            style={[styles.live, { backgroundColor: theme.primary }]}>
+            <Text style={styles.liveText}>{live}</Text>
+          </View>
+        )}
         <FormError message={actionError} />
         <Actions event={event} user={user} busy={busy} run={run} />
         {isOrganizer && event.status === 'open' && start > new Date() && (
@@ -458,6 +480,12 @@ const styles = StyleSheet.create({
   scroll: { padding: Spacing.four, paddingBottom: Spacing.six },
   content: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.four },
   banner: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
+  live: {
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  liveText: { color: '#FFFFFF', fontSize: 15, fontWeight: 700 },
   bannerTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: 800 },
   bannerText: { color: '#FFFFFF', fontSize: 14 },
   venue: { fontSize: 26, lineHeight: 32, marginVertical: Spacing.one },

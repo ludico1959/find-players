@@ -2,6 +2,7 @@ import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 
 import { SessionProvider, useSession } from '@/auth/session';
 import { Colors } from '@/constants/theme';
+import { RealtimeProvider } from '@/realtime/realtime';
 
 // Mantém a tela de abertura até sabermos se há usuário logado.
 SplashScreen.preventAutoHideAsync();
@@ -31,7 +32,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <SessionProvider>
-        <RootNavigator />
+        <RealtimeProvider>
+          <RootNavigator />
+        </RealtimeProvider>
       </SessionProvider>
     </ThemeProvider>
   );
