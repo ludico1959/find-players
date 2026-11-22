@@ -122,7 +122,7 @@ export default function GamesScreen() {
         <View style={styles.flex}>
           <View style={styles.titleLine}>
             <ThemedText type="subtitle">Jogos</ThemedText>
-            {/* Conexão em tempo real: online (verde) ou offline (vermelho, tentando reconectar). */}
+            {/* Conexão em tempo real: online (verde) ou offline (branco, tentando reconectar). */}
             <View
               style={styles.live}
               accessibilityLabel={
@@ -133,10 +133,13 @@ export default function GamesScreen() {
               <View
                 style={[
                   styles.liveDot,
-                  { backgroundColor: connected ? theme.success : theme.danger },
+                  // Offline: bolinha branca com borda cinza (sem a borda ela some no fundo areia).
+                  connected
+                    ? { backgroundColor: theme.success, borderColor: theme.success }
+                    : { backgroundColor: '#FFFFFF', borderColor: theme.textSecondary },
                 ]}
               />
-              <ThemedText type="small" themeColor={connected ? 'success' : 'danger'}>
+              <ThemedText type="small" themeColor={connected ? 'success' : 'textSecondary'}>
                 {connected ? 'online' : 'offline'}
               </ThemedText>
             </View>
@@ -323,7 +326,7 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.three, marginBottom: Spacing.two },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   live: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  liveDot: { width: 8, height: 8, borderRadius: 4 },
+  liveDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   create: {
     minHeight: 44,
