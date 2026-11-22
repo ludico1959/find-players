@@ -83,10 +83,14 @@ func (c *wsClient) wants(eventID string) bool {
 }
 
 // close encerra a conexão uma única vez.
+//
+// A ordem importa: primeiro envia o quadro de fechamento (com o código e o motivo) e faz o
+// handshake com o app; só depois sinaliza done, que cancela o contexto da leitura. Cancelar
+// antes faria a biblioteca derrubar a conexão na hora, e o app veria um EOF em vez do motivo.
 func (c *wsClient) close(code websocket.StatusCode, reason string) {
 	c.once.Do(func() {
-		close(c.done)
 		_ = c.conn.Close(code, reason)
+		close(c.done)
 	})
 }
 
@@ -137,9 +141,16 @@ func (h *Hub) Close() {
 		clients = append(clients, c)
 	}
 	h.mu.Unlock()
+	// Em paralelo: cada fechamento espera a resposta do app (até 5 s na biblioteca).
+	var wg sync.WaitGroup
 	for _, c := range clients {
-		c.close(websocket.StatusGoingAway, "servidor reiniciando")
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c.close(websocket.StatusGoingAway, "servidor reiniciando")
+		}()
 	}
+	wg.Wait()
 }
 
 func (h *Hub) add(c *wsClient) bool {
