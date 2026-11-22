@@ -22,7 +22,7 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
   - [x] Cadastro e login (token no `expo-secure-store`; `localStorage` na web), sessão validada com `GET /me`, rotas protegidas, perfil com "Sair"
   - [x] Calendário de jogos, com filtros e locais (`GET /events`, `GET /venues`): agrupado por dia, busca, "Só jogos que posso jogar", filtros de local/categoria/gênero, puxar para atualizar
   - [x] Detalhes do jogo: entrar, sair (até 2h antes), lista de espera, inscritos; organizador remove jogador
-  - [ ] Criar e editar jogo (local escolhido da lista, enviado em `venue_id`)
+  - [x] Criar e editar jogo (local escolhido da lista, enviado em `venue_id`); organizador cancela com motivo
   - [ ] Meus jogos e perfil (editar, trocar senha, excluir conta)
   - [ ] Recuperar senha (código aparece em `docker compose logs api`)
   - [ ] Atualização em tempo real (`ws://.../ws?token=...`)
