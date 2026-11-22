@@ -13,7 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { listEvents, listVenues, type Category, type Event, type EventGender, type Venue } from '@/api/events';
+import {
+  listEvents,
+  listVenues,
+  type Category,
+  type Event,
+  type EventGender,
+  type Venue,
+} from '@/api/events';
 import { useSession } from '@/auth/session';
 import { EventCard } from '@/components/event-card';
 import { describeError } from '@/components/form-screen';
@@ -107,7 +114,9 @@ export default function GamesScreen() {
     <View style={styles.header}>
       <View>
         <ThemedText type="subtitle">Jogos</ThemedText>
-        <ThemedText themeColor="textSecondary">Olá, {firstName}! Encontre um jogo com vaga.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Olá, {firstName}! Encontre um jogo com vaga.
+        </ThemedText>
       </View>
 
       <TextInput
@@ -138,7 +147,11 @@ export default function GamesScreen() {
           onPress={() => setShowFilters((s) => !s)}
           hitSlop={8}>
           <ThemedText type="linkPrimary">
-            {showFilters ? 'Ocultar filtros' : activeFilters ? `Filtros (${activeFilters})` : 'Filtros'}
+            {showFilters
+              ? 'Ocultar filtros'
+              : activeFilters
+                ? `Filtros (${activeFilters})`
+                : 'Filtros'}
           </ThemedText>
         </Pressable>
       </View>
@@ -151,8 +164,19 @@ export default function GamesScreen() {
             value={venueId}
             onChange={setVenueId}
           />
-          <FilterRow label="Categoria" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} allLabel="Todas" />
-          <FilterRow label="Gênero" options={EVENT_GENDER_OPTIONS} value={gender} onChange={setGender} />
+          <FilterRow
+            label="Categoria"
+            options={CATEGORY_OPTIONS}
+            value={category}
+            onChange={setCategory}
+            allLabel="Todas"
+          />
+          <FilterRow
+            label="Gênero"
+            options={EVENT_GENDER_OPTIONS}
+            value={gender}
+            onChange={setGender}
+          />
         </View>
       )}
 
@@ -165,13 +189,17 @@ export default function GamesScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.flex, { backgroundColor: theme.background }]}
+      edges={['top', 'left', 'right']}>
       <SectionList
         sections={sections}
         keyExtractor={(ev) => ev.id}
         renderItem={({ item }) => <EventCard event={item} />}
         renderSectionHeader={({ section }) => (
-          <ThemedText type="smallBold" style={[styles.dayTitle, { backgroundColor: theme.background }]}>
+          <ThemedText
+            type="smallBold"
+            style={[styles.dayTitle, { backgroundColor: theme.background }]}>
             {section.title}
           </ThemedText>
         )}
@@ -186,7 +214,9 @@ export default function GamesScreen() {
             filtered={!!q || activeFilters > 0}
           />
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[theme.primary]} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[theme.primary]} />
+        }
         stickySectionHeadersEnabled
         keyboardShouldPersistTaps="handled"
         style={styles.flex}
@@ -261,7 +291,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#FFFFFF',
   },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   filters: { gap: Spacing.three },
   dayTitle: { paddingTop: Spacing.three, paddingBottom: Spacing.two },

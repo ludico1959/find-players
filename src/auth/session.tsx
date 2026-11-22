@@ -1,6 +1,22 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 
-import { api, ApiError, setToken, setUnauthorizedHandler, type AuthResponse, type Schemas, type User } from '@/api/client';
+import {
+  api,
+  ApiError,
+  setToken,
+  setUnauthorizedHandler,
+  type AuthResponse,
+  type Schemas,
+  type User,
+} from '@/api/client';
 
 import { getItem, setItem } from './storage';
 

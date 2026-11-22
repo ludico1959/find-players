@@ -1,6 +1,10 @@
 // Formatação de datas em português, no fuso do aparelho.
 
-const weekdayDay = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+const weekdayDay = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 /** Chave do dia (AAAA-MM-DD, no fuso local), usada para agrupar os jogos por data. */

@@ -9,7 +9,9 @@ import { useTheme } from '@/hooks/use-theme';
 export function Screen({ children }: PropsWithChildren) {
   const theme = useTheme();
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.flex, { backgroundColor: theme.background }]}
+      edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>{children}</View>
       </ScrollView>

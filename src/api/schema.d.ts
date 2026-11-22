@@ -4,1404 +4,1404 @@
  */
 
 export interface paths {
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Status da API e do banco */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description API e banco funcionando */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Health"];
-                    };
-                };
-                /** @description Banco indisponível */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Health"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  '/health': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /** Status da API e do banco */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description API e banco funcionando */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Health'];
+          };
         };
-        get?: never;
-        put?: never;
-        /** Cadastro */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RegisterRequest"];
-                };
-            };
-            responses: {
-                /** @description Usuário criado e autenticado */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthResponse"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                /** @description `email_taken`: email já cadastrado */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                422: components["responses"]["ValidationError"];
-            };
+        /** @description Banco indisponível */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Health'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+      };
     };
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Login */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["LoginRequest"];
-                };
-            };
-            responses: {
-                /** @description Autenticado */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthResponse"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                /** @description `invalid_credentials`: email ou senha inválidos (mesma resposta nos dois casos) */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                429: components["responses"]["TooManyAttempts"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/register': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/auth/password/forgot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Cadastro */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RegisterRequest'];
         };
-        get?: never;
-        put?: never;
-        /**
-         * Esqueci minha senha (envia código por email)
-         * @description Se o email estiver cadastrado, envia um código de 6 dígitos válido por 15 minutos. A resposta
-         *     é sempre `204`, exista o email ou não. Pedidos repetidos em menos de 1 minuto não geram
-         *     novo email (o código anterior continua valendo). Um novo pedido invalida o código anterior.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ForgotPasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description Pedido recebido */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                400: components["responses"]["BadRequest"];
-                429: components["responses"]["TooManyAttempts"];
-            };
+      };
+      responses: {
+        /** @description Usuário criado e autenticado */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthResponse'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        /** @description `email_taken`: email já cadastrado */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Error'];
+          };
+        };
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/auth/password/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Redefine a senha com o código recebido
-         * @description Troca a senha, invalida as sessões abertas em outros aparelhos e já devolve um token (como o
-         *     login). Após 5 tentativas erradas o código é descartado: é preciso pedir outro.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ResetPasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description Senha redefinida e usuário autenticado */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthResponse"];
-                    };
-                };
-                /** @description `invalid_reset_code` (código errado, vencido, esgotado ou email sem pedido) ou `invalid_json` */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                422: components["responses"]["ValidationError"];
-                429: components["responses"]["TooManyAttempts"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /** Login */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['LoginRequest'];
         };
-        /** Dados do usuário autenticado */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Usuário */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-            };
+      };
+      responses: {
+        /** @description Autenticado */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthResponse'];
+          };
         };
-        put?: never;
-        post?: never;
-        /**
-         * Exclui a conta
-         * @description Exige a senha. Cancela os eventos futuros criados pelo usuário (avisando os inscritos), retira-o
-         *     dos jogos futuros (as vagas vão para a lista de espera) e anonimiza os dados pessoais (LGPD).
-         *     Tokens existentes deixam de funcionar e o email fica livre para um novo cadastro.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PasswordConfirmation"];
-                };
-            };
-            responses: {
-                /** @description Conta excluída */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
+        400: components['responses']['BadRequest'];
+        /** @description `invalid_credentials`: email ou senha inválidos (mesma resposta nos dois casos) */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Error'];
+          };
         };
-        options?: never;
-        head?: never;
-        /**
-         * Edita o perfil
-         * @description Campos ausentes não são alterados. Mudar gênero ou categoria é recusado (422) se deixar o
-         *     jogador incompatível com algum jogo futuro em que está inscrito.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateProfileRequest"];
-                };
-            };
-            responses: {
-                /** @description Perfil atualizado */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["User"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        trace?: never;
+        429: components['responses']['TooManyAttempts'];
+      };
     };
-    "/me/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Troca a senha
-         * @description Invalida os tokens emitidos antes da troca: os outros aparelhos precisam entrar de novo.
-         *     O aparelho que fez a troca recebe um token novo na resposta e deve passar a usá-lo.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChangePasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description Senha alterada; use o token novo */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TokenResponse"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/password/forgot': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/me/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /**
+     * Esqueci minha senha (envia código por email)
+     * @description Se o email estiver cadastrado, envia um código de 6 dígitos válido por 15 minutos. A resposta
+     *     é sempre `204`, exista o email ou não. Pedidos repetidos em menos de 1 minuto não geram
+     *     novo email (o código anterior continua valendo). Um novo pedido invalida o código anterior.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ForgotPasswordRequest'];
         };
-        /**
-         * Meus eventos
-         * @description Eventos criados, inscritos e em lista de espera (inclui cancelados).
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Início do intervalo (RFC 3339). Padrão = agora. */
-                    from?: components["parameters"]["From"];
-                    /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
-                    to?: components["parameters"]["To"];
-                    category?: components["parameters"]["CategoryFilter"];
-                    gender?: components["parameters"]["GenderFilter"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Eventos do usuário */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MyEvents"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
+      };
+      responses: {
+        /** @description Pedido recebido */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        429: components['responses']['TooManyAttempts'];
+      };
     };
-    "/me/push-tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Registra o token de push do aparelho
-         * @description Chamar após o login e sempre que o token do Expo mudar. Idempotente.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PushTokenRequest"];
-                };
-            };
-            responses: {
-                /** @description Token registrado */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        post?: never;
-        /** Remove o token de push (logout) */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PushTokenRequest"];
-                };
-            };
-            responses: {
-                /** @description Token removido */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/password/reset': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/venues": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    get?: never;
+    put?: never;
+    /**
+     * Redefine a senha com o código recebido
+     * @description Troca a senha, invalida as sessões abertas em outros aparelhos e já devolve um token (como o
+     *     login). Após 5 tentativas erradas o código é descartado: é preciso pedir outro.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ResetPasswordRequest'];
         };
-        /**
-         * Locais onde é possível marcar jogos
-         * @description Lista fechada de locais pré-cadastrados (ativos), em ordem alfabética. Ao criar ou editar um
-         *     evento, o app envia o `id` escolhido em `venue_id`. Novos locais são cadastrados pela equipe
-         *     do projeto (migração no banco), o que garante que os jogos acontecem em lugares conhecidos.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Locais */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["VenueList"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-            };
+      };
+      responses: {
+        /** @description Senha redefinida e usuário autenticado */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['AuthResponse'];
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        /** @description `invalid_reset_code` (código errado, vencido, esgotado ou email sem pedido) ou `invalid_json` */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Error'];
+          };
+        };
+        422: components['responses']['ValidationError'];
+        429: components['responses']['TooManyAttempts'];
+      };
     };
-    "/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Calendário de eventos
-         * @description Eventos abertos no intervalo (padrão próximos 31 dias, máximo 93), ordenados por data.
-         *     Retorna no máximo 500 eventos; se houver mais, `truncated` vem `true` e o app deve pedir um
-         *     intervalo menor ou usar filtros.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Início do intervalo (RFC 3339). Padrão = agora. */
-                    from?: components["parameters"]["From"];
-                    /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
-                    to?: components["parameters"]["To"];
-                    category?: components["parameters"]["CategoryFilter"];
-                    gender?: components["parameters"]["GenderFilter"];
-                    /**
-                     * @description `true`: só eventos em que o usuário pode jogar (gênero aceito e categoria compatível).
-                     *     Eventos lotados continuam aparecendo, pois dá para entrar na lista de espera.
-                     */
-                    eligible?: boolean;
-                    /** @description Busca no nome, bairro e cidade do local e na descrição, sem diferenciar maiúsculas nem acentos ("praca" encontra "Praça"). */
-                    q?: string;
-                    /** @description Só eventos neste local (ID de `GET /venues`). */
-                    venue_id?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Eventos */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EventList"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        put?: never;
-        /**
-         * Cria um evento
-         * @description Com `join=true` o criador já entra como jogador (precisa ser elegível).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateEventRequest"];
-                };
-            };
-            responses: {
-                /** @description Evento criado */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Event"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                409: components["responses"]["Conflict"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/events/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-            };
-            cookie?: never;
+    /** Dados do usuário autenticado */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Usuário */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['User'];
+          };
         };
-        /** Detalhes do evento */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Evento com inscritos e lista de espera */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EventDetails"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-            };
-        };
-        /**
-         * Edita o evento (só o organizador)
-         * @description Recusa edições que deixem inscritos incompatíveis (vagas, gênero ou categoria).
-         *     Se abrir vagas, a lista de espera é promovida automaticamente.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["EventInput"];
-                };
-            };
-            responses: {
-                /** @description Evento atualizado */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Event"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        post?: never;
-        /**
-         * Cancela o evento (só o organizador)
-         * @description Corpo opcional com o motivo. Inscritos e lista de espera são notificados.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["CancelEventRequest"];
-                };
-            };
-            responses: {
-                /** @description Evento cancelado */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-                422: components["responses"]["ValidationError"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        401: components['responses']['Unauthorized'];
+      };
     };
-    "/events/{id}/registrations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-            };
-            cookie?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Exclui a conta
+     * @description Exige a senha. Cancela os eventos futuros criados pelo usuário (avisando os inscritos), retira-o
+     *     dos jogos futuros (as vagas vão para a lista de espera) e anonimiza os dados pessoais (LGPD).
+     *     Tokens existentes deixam de funcionar e o email fica livre para um novo cadastro.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PasswordConfirmation'];
         };
-        get?: never;
-        put?: never;
-        /** Inscreve o usuário no evento */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Inscrito */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Event"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
+      };
+      responses: {
+        /** @description Conta excluída */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/events/{id}/registrations/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-            };
-            cookie?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Edita o perfil
+     * @description Campos ausentes não são alterados. Mudar gênero ou categoria é recusado (422) se deixar o
+     *     jogador incompatível com algum jogo futuro em que está inscrito.
+     */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateProfileRequest'];
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Desiste do evento
-         * @description Permitido até 2 horas antes do início (`leave_deadline_passed`). A vaga vai para a lista de espera.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Inscrição removida */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
+      };
+      responses: {
+        /** @description Perfil atualizado */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['User'];
+          };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/events/{id}/registrations/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-                /** @description ID do jogador a remover */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove um jogador (só o organizador)
-         * @description Permitido a qualquer momento antes do início. O jogador é notificado e a vaga vai para a lista de espera.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                    /** @description ID do jogador a remover */
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Jogador removido */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Event"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    trace?: never;
+  };
+  '/me/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/events/{id}/waitlist": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-            };
-            cookie?: never;
+    get?: never;
+    /**
+     * Troca a senha
+     * @description Invalida os tokens emitidos antes da troca: os outros aparelhos precisam entrar de novo.
+     *     O aparelho que fez a troca recebe um token novo na resposta e deve passar a usá-lo.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ChangePasswordRequest'];
         };
-        get?: never;
-        put?: never;
-        /**
-         * Entra na lista de espera
-         * @description Só quando não há vaga para o usuário (senão `event_has_spots`).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Na lista de espera */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Event"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
+      };
+      responses: {
+        /** @description Senha alterada; use o token novo */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['TokenResponse'];
+          };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
     };
-    "/events/{id}/waitlist/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description ID do evento */
-                id: components["parameters"]["EventId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Sai da lista de espera */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description ID do evento */
-                    id: components["parameters"]["EventId"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Removido da lista de espera */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                401: components["responses"]["Unauthorized"];
-                404: components["responses"]["NotFound"];
-                409: components["responses"]["Conflict"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/ws": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    /**
+     * Meus eventos
+     * @description Eventos criados, inscritos e em lista de espera (inclui cancelados).
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Início do intervalo (RFC 3339). Padrão = agora. */
+          from?: components['parameters']['From'];
+          /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
+          to?: components['parameters']['To'];
+          category?: components['parameters']['CategoryFilter'];
+          gender?: components['parameters']['GenderFilter'];
         };
-        /**
-         * WebSocket de mudanças em tempo real
-         * @description Autenticação: header `Authorization: Bearer <token>` (no React Native:
-         *     `new WebSocket(url, null, { headers })`) ou `?token=<token>`.
-         *
-         *     **Cliente → servidor**
-         *     ```json
-         *     {"type": "subscribe",   "event_ids": ["<uuid>"]}
-         *     {"type": "subscribe",   "all": true}
-         *     {"type": "unsubscribe", "event_ids": ["<uuid>"]}
-         *     {"type": "unsubscribe", "all": true}
-         *     ```
-         *
-         *     **Servidor → cliente**
-         *     ```json
-         *     {"type": "subscribed", "event_ids": ["<uuid>"], "all": false}
-         *     {"type": "event_changed", "change": "player_joined", "actor_id": "<uuid>", "target_id": "", "event": {}}
-         *     {"type": "error", "message": "..."}
-         *     ```
-         *
-         *     `change`: `event_created`, `event_updated`, `event_cancelled`, `player_joined`, `player_left`,
-         *     `player_removed`, `waitlist_joined`, `waitlist_left`, `waitlist_promoted`.
-         *     `event` segue o schema `Event`, sem `is_registered`/`is_waitlisted` (compare `actor_id`/`target_id`
-         *     com o próprio ID). Ping a cada 30s; em queda, reconecte com backoff e recarregue a tela.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description JWT, alternativa ao header Authorization */
-                    token?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Conexão WebSocket estabelecida */
-                101: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                401: components["responses"]["Unauthorized"];
-            };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Eventos do usuário */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['MyEvents'];
+          };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
     };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/push-tokens': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Registra o token de push do aparelho
+     * @description Chamar após o login e sempre que o token do Expo mudar. Idempotente.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PushTokenRequest'];
+        };
+      };
+      responses: {
+        /** @description Token registrado */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    post?: never;
+    /** Remove o token de push (logout) */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PushTokenRequest'];
+        };
+      };
+      responses: {
+        /** @description Token removido */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/venues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Locais onde é possível marcar jogos
+     * @description Lista fechada de locais pré-cadastrados (ativos), em ordem alfabética. Ao criar ou editar um
+     *     evento, o app envia o `id` escolhido em `venue_id`. Novos locais são cadastrados pela equipe
+     *     do projeto (migração no banco), o que garante que os jogos acontecem em lugares conhecidos.
+     */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Locais */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['VenueList'];
+          };
+        };
+        401: components['responses']['Unauthorized'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Calendário de eventos
+     * @description Eventos abertos no intervalo (padrão próximos 31 dias, máximo 93), ordenados por data.
+     *     Retorna no máximo 500 eventos; se houver mais, `truncated` vem `true` e o app deve pedir um
+     *     intervalo menor ou usar filtros.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Início do intervalo (RFC 3339). Padrão = agora. */
+          from?: components['parameters']['From'];
+          /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
+          to?: components['parameters']['To'];
+          category?: components['parameters']['CategoryFilter'];
+          gender?: components['parameters']['GenderFilter'];
+          /**
+           * @description `true`: só eventos em que o usuário pode jogar (gênero aceito e categoria compatível).
+           *     Eventos lotados continuam aparecendo, pois dá para entrar na lista de espera.
+           */
+          eligible?: boolean;
+          /** @description Busca no nome, bairro e cidade do local e na descrição, sem diferenciar maiúsculas nem acentos ("praca" encontra "Praça"). */
+          q?: string;
+          /** @description Só eventos neste local (ID de `GET /venues`). */
+          venue_id?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Eventos */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['EventList'];
+          };
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    put?: never;
+    /**
+     * Cria um evento
+     * @description Com `join=true` o criador já entra como jogador (precisa ser elegível).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateEventRequest'];
+        };
+      };
+      responses: {
+        /** @description Evento criado */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Event'];
+          };
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        409: components['responses']['Conflict'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    /** Detalhes do evento */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Evento com inscritos e lista de espera */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['EventDetails'];
+          };
+        };
+        401: components['responses']['Unauthorized'];
+        404: components['responses']['NotFound'];
+      };
+    };
+    /**
+     * Edita o evento (só o organizador)
+     * @description Recusa edições que deixem inscritos incompatíveis (vagas, gênero ou categoria).
+     *     Se abrir vagas, a lista de espera é promovida automaticamente.
+     */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['EventInput'];
+        };
+      };
+      responses: {
+        /** @description Evento atualizado */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Event'];
+          };
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        403: components['responses']['Forbidden'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    post?: never;
+    /**
+     * Cancela o evento (só o organizador)
+     * @description Corpo opcional com o motivo. Inscritos e lista de espera são notificados.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['CancelEventRequest'];
+        };
+      };
+      responses: {
+        /** @description Evento cancelado */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        400: components['responses']['BadRequest'];
+        401: components['responses']['Unauthorized'];
+        403: components['responses']['Forbidden'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+        422: components['responses']['ValidationError'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}/registrations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Inscreve o usuário no evento */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Inscrito */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Event'];
+          };
+        };
+        401: components['responses']['Unauthorized'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}/registrations/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Desiste do evento
+     * @description Permitido até 2 horas antes do início (`leave_deadline_passed`). A vaga vai para a lista de espera.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Inscrição removida */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        401: components['responses']['Unauthorized'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}/registrations/{userId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+        /** @description ID do jogador a remover */
+        userId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove um jogador (só o organizador)
+     * @description Permitido a qualquer momento antes do início. O jogador é notificado e a vaga vai para a lista de espera.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+          /** @description ID do jogador a remover */
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Jogador removido */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Event'];
+          };
+        };
+        401: components['responses']['Unauthorized'];
+        403: components['responses']['Forbidden'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}/waitlist': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Entra na lista de espera
+     * @description Só quando não há vaga para o usuário (senão `event_has_spots`).
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Na lista de espera */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': components['schemas']['Event'];
+          };
+        };
+        401: components['responses']['Unauthorized'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/events/{id}/waitlist/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description ID do evento */
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Sai da lista de espera */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          /** @description ID do evento */
+          id: components['parameters']['EventId'];
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Removido da lista de espera */
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        401: components['responses']['Unauthorized'];
+        404: components['responses']['NotFound'];
+        409: components['responses']['Conflict'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ws': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * WebSocket de mudanças em tempo real
+     * @description Autenticação: header `Authorization: Bearer <token>` (no React Native:
+     *     `new WebSocket(url, null, { headers })`) ou `?token=<token>`.
+     *
+     *     **Cliente → servidor**
+     *     ```json
+     *     {"type": "subscribe",   "event_ids": ["<uuid>"]}
+     *     {"type": "subscribe",   "all": true}
+     *     {"type": "unsubscribe", "event_ids": ["<uuid>"]}
+     *     {"type": "unsubscribe", "all": true}
+     *     ```
+     *
+     *     **Servidor → cliente**
+     *     ```json
+     *     {"type": "subscribed", "event_ids": ["<uuid>"], "all": false}
+     *     {"type": "event_changed", "change": "player_joined", "actor_id": "<uuid>", "target_id": "", "event": {}}
+     *     {"type": "error", "message": "..."}
+     *     ```
+     *
+     *     `change`: `event_created`, `event_updated`, `event_cancelled`, `player_joined`, `player_left`,
+     *     `player_removed`, `waitlist_joined`, `waitlist_left`, `waitlist_promoted`.
+     *     `event` segue o schema `Event`, sem `is_registered`/`is_waitlisted` (compare `actor_id`/`target_id`
+     *     com o próprio ID). Ping a cada 30s; em queda, reconecte com backoff e recarregue a tela.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** @description JWT, alternativa ao header Authorization */
+          token?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Conexão WebSocket estabelecida */
+        101: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        401: components['responses']['Unauthorized'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        Error: {
-            error: {
-                /** @example event_full */
-                code: string;
-                /** @example evento lotado */
-                message: string;
-                /**
-                 * @example {
-                 *       "email": "formato inválido"
-                 *     }
-                 */
-                fields?: {
-                    [key: string]: string;
-                };
-            };
-        };
-        Health: {
-            /** @enum {string} */
-            status: "ok" | "unhealthy";
-            /** @enum {string} */
-            database: "up" | "down";
-        };
-        /** @enum {string} */
-        Gender: "masculino" | "feminino";
-        /** @enum {string} */
-        EventGender: "masculino" | "feminino" | "misto" | "livre";
+  schemas: {
+    Error: {
+      error: {
+        /** @example event_full */
+        code: string;
+        /** @example evento lotado */
+        message: string;
         /**
-         * @description Nível do jogador, de A (mais alto) a E.
-         * @enum {string}
+         * @example {
+         *       "email": "formato inválido"
+         *     }
          */
-        Category: "A" | "B" | "C" | "D" | "E";
-        User: {
-            /** Format: uuid */
-            id: string;
-            /** @example Ana Souza */
-            name: string;
-            /**
-             * Format: email
-             * @example ana@example.com
-             */
-            email: string;
-            gender: components["schemas"]["Gender"];
-            category: components["schemas"]["Category"];
-            /** Format: date-time */
-            created_at: string;
+        fields?: {
+          [key: string]: string;
         };
-        AuthResponse: {
-            /** @description JWT */
-            token: string;
-            user: components["schemas"]["User"];
-        };
-        RegisterRequest: {
-            /** @example Ana Souza */
-            name: string;
-            /**
-             * Format: email
-             * @example ana@example.com
-             */
-            email: string;
-            /**
-             * @description 8 caracteres a 72 bytes
-             * @example senhaforte
-             */
-            password: string;
-            gender: components["schemas"]["Gender"];
-            category: components["schemas"]["Category"];
-        };
-        LoginRequest: {
-            /**
-             * Format: email
-             * @example ana@example.com
-             */
-            email: string;
-            /** @example senhaforte */
-            password: string;
-        };
-        ForgotPasswordRequest: {
-            /** @example ana@example.com */
-            email: string;
-        };
-        ResetPasswordRequest: {
-            /** @example ana@example.com */
-            email: string;
-            /**
-             * @description Código de 6 dígitos recebido por email
-             * @example 042517
-             */
-            code: string;
-            /** @example novasenha1 */
-            new_password: string;
-        };
-        TokenResponse: {
-            /** @description JWT */
-            token: string;
-        };
-        UpdateProfileRequest: {
-            name?: string;
-            gender?: components["schemas"]["Gender"];
-            category?: components["schemas"]["Category"];
-        };
-        ChangePasswordRequest: {
-            current_password: string;
-            new_password: string;
-        };
-        PasswordConfirmation: {
-            password: string;
-        };
-        PushTokenRequest: {
-            /** @example ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx] */
-            token: string;
-        };
-        Venue: {
-            /**
-             * @description Identificador estável do local (use em `venue_id`)
-             * @example exemplo-arena-centro
-             */
-            id: string;
-            /** @example Arena Centro (exemplo) */
-            name: string;
-            /** @example Rua Exemplo, 100 */
-            address: string;
-            /** @example Centro */
-            neighborhood: string;
-            /** @example Cidade Exemplo */
-            city: string;
-        };
-        VenueList: {
-            venues: components["schemas"]["Venue"][];
-        };
-        EventInput: {
-            /**
-             * Format: date-time
-             * @description Deve ser no futuro
-             * @example 2026-11-21T19:00:00-03:00
-             */
-            starts_at: string;
-            category: components["schemas"]["Category"];
-            gender: components["schemas"]["EventGender"];
-            /**
-             * @description No misto: par e no mínimo 4
-             * @example 4
-             */
-            max_players: number;
-            /**
-             * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-             * @example exemplo-arena-centro
-             */
-            venue_id: string;
-            /** @example Trazer bolas */
-            description?: string | null;
-        };
-        CreateEventRequest: {
-            /**
-             * Format: date-time
-             * @example 2026-11-21T19:00:00-03:00
-             */
-            starts_at: string;
-            category: components["schemas"]["Category"];
-            gender: components["schemas"]["EventGender"];
-            /** @example 4 */
-            max_players: number;
-            /**
-             * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-             * @example exemplo-arena-centro
-             */
-            venue_id: string;
-            description?: string | null;
-            /**
-             * @description Inscreve o criador como jogador
-             * @default false
-             */
-            join: boolean;
-        };
-        CancelEventRequest: {
-            /** @example Previsão de chuva forte */
-            reason?: string | null;
-        };
-        Event: {
-            /** Format: uuid */
-            id: string;
-            creator: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-            };
-            /** Format: date-time */
-            starts_at: string;
-            category: components["schemas"]["Category"];
-            /**
-             * @description Categorias de jogador que podem se inscrever
-             * @example [
-             *       "B",
-             *       "C",
-             *       "D"
-             *     ]
-             */
-            allowed_categories: components["schemas"]["Category"][];
-            gender: components["schemas"]["EventGender"];
-            max_players: number;
-            registered_count: number;
-            spots_left: number;
-            /** @description Só em eventos `misto` */
-            spots_left_by_gender?: {
-                masculino: number;
-                feminino: number;
-            };
-            venue: components["schemas"]["Venue"];
-            description: string | null;
-            /** @enum {string} */
-            status: "open" | "cancelled";
-            cancel_reason: string | null;
-            waitlist_count: number;
-            /** @description O usuário autenticado está inscrito */
-            is_registered: boolean;
-            /** @description O usuário autenticado está na lista de espera */
-            is_waitlisted: boolean;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        Participant: {
-            /** Format: uuid */
-            user_id: string;
-            name: string;
-            gender: components["schemas"]["Gender"];
-            category: components["schemas"]["Category"];
-            /** Format: date-time */
-            registered_at: string;
-        };
-        WaitlistEntry: {
-            position: number;
-            /** Format: uuid */
-            user_id: string;
-            name: string;
-            gender: components["schemas"]["Gender"];
-            category: components["schemas"]["Category"];
-            /** Format: date-time */
-            joined_at: string;
-        };
-        EventDetails: components["schemas"]["Event"] & {
-            participants: components["schemas"]["Participant"][];
-            waitlist: components["schemas"]["WaitlistEntry"][];
-        };
-        EventList: {
-            events: components["schemas"]["Event"][];
-            /** @description `true` se havia mais de 500 eventos e a lista foi cortada */
-            truncated: boolean;
-        };
-        MyEvents: {
-            created: components["schemas"]["Event"][];
-            joined: components["schemas"]["Event"][];
-            waitlisted: components["schemas"]["Event"][];
-        };
+      };
     };
-    responses: {
-        /** @description `invalid_json` (corpo malformado ou campo desconhecido) ou `invalid_query` */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description `unauthorized`: token ausente, inválido, expirado ou de conta excluída */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description `forbidden`: só o organizador pode realizar esta ação */
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description `not_found` (evento inexistente ou ID malformado) ou `player_not_registered` */
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /**
-         * @description Regra de negócio violada. Códigos: `event_full`, `gender_spots_full`, `gender_not_allowed`,
-         *     `category_not_allowed`, `already_registered`, `not_registered`, `event_cancelled`,
-         *     `event_started`, `leave_deadline_passed`, `already_waitlisted`, `not_waitlisted`, `event_has_spots`.
-         */
-        Conflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description `validation_error`: dados inválidos; `fields` traz a mensagem de cada campo */
-        ValidationError: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description `too_many_attempts`: muitas tentativas que falharam a partir deste IP; aguarde `Retry-After` segundos */
-        TooManyAttempts: {
-            headers: {
-                /** @description Segundos até poder tentar de novo */
-                "Retry-After"?: number;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
+    Health: {
+      /** @enum {string} */
+      status: 'ok' | 'unhealthy';
+      /** @enum {string} */
+      database: 'up' | 'down';
     };
-    parameters: {
-        /** @description ID do evento */
-        EventId: string;
-        /** @description Início do intervalo (RFC 3339). Padrão = agora. */
-        From: string;
-        /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
-        To: string;
-        CategoryFilter: components["schemas"]["Category"];
-        GenderFilter: components["schemas"]["EventGender"];
+    /** @enum {string} */
+    Gender: 'masculino' | 'feminino';
+    /** @enum {string} */
+    EventGender: 'masculino' | 'feminino' | 'misto' | 'livre';
+    /**
+     * @description Nível do jogador, de A (mais alto) a E.
+     * @enum {string}
+     */
+    Category: 'A' | 'B' | 'C' | 'D' | 'E';
+    User: {
+      /** Format: uuid */
+      id: string;
+      /** @example Ana Souza */
+      name: string;
+      /**
+       * Format: email
+       * @example ana@example.com
+       */
+      email: string;
+      gender: components['schemas']['Gender'];
+      category: components['schemas']['Category'];
+      /** Format: date-time */
+      created_at: string;
     };
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    AuthResponse: {
+      /** @description JWT */
+      token: string;
+      user: components['schemas']['User'];
+    };
+    RegisterRequest: {
+      /** @example Ana Souza */
+      name: string;
+      /**
+       * Format: email
+       * @example ana@example.com
+       */
+      email: string;
+      /**
+       * @description 8 caracteres a 72 bytes
+       * @example senhaforte
+       */
+      password: string;
+      gender: components['schemas']['Gender'];
+      category: components['schemas']['Category'];
+    };
+    LoginRequest: {
+      /**
+       * Format: email
+       * @example ana@example.com
+       */
+      email: string;
+      /** @example senhaforte */
+      password: string;
+    };
+    ForgotPasswordRequest: {
+      /** @example ana@example.com */
+      email: string;
+    };
+    ResetPasswordRequest: {
+      /** @example ana@example.com */
+      email: string;
+      /**
+       * @description Código de 6 dígitos recebido por email
+       * @example 042517
+       */
+      code: string;
+      /** @example novasenha1 */
+      new_password: string;
+    };
+    TokenResponse: {
+      /** @description JWT */
+      token: string;
+    };
+    UpdateProfileRequest: {
+      name?: string;
+      gender?: components['schemas']['Gender'];
+      category?: components['schemas']['Category'];
+    };
+    ChangePasswordRequest: {
+      current_password: string;
+      new_password: string;
+    };
+    PasswordConfirmation: {
+      password: string;
+    };
+    PushTokenRequest: {
+      /** @example ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx] */
+      token: string;
+    };
+    Venue: {
+      /**
+       * @description Identificador estável do local (use em `venue_id`)
+       * @example exemplo-arena-centro
+       */
+      id: string;
+      /** @example Arena Centro (exemplo) */
+      name: string;
+      /** @example Rua Exemplo, 100 */
+      address: string;
+      /** @example Centro */
+      neighborhood: string;
+      /** @example Cidade Exemplo */
+      city: string;
+    };
+    VenueList: {
+      venues: components['schemas']['Venue'][];
+    };
+    EventInput: {
+      /**
+       * Format: date-time
+       * @description Deve ser no futuro
+       * @example 2026-11-21T19:00:00-03:00
+       */
+      starts_at: string;
+      category: components['schemas']['Category'];
+      gender: components['schemas']['EventGender'];
+      /**
+       * @description No misto: par e no mínimo 4
+       * @example 4
+       */
+      max_players: number;
+      /**
+       * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
+       * @example exemplo-arena-centro
+       */
+      venue_id: string;
+      /** @example Trazer bolas */
+      description?: string | null;
+    };
+    CreateEventRequest: {
+      /**
+       * Format: date-time
+       * @example 2026-11-21T19:00:00-03:00
+       */
+      starts_at: string;
+      category: components['schemas']['Category'];
+      gender: components['schemas']['EventGender'];
+      /** @example 4 */
+      max_players: number;
+      /**
+       * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
+       * @example exemplo-arena-centro
+       */
+      venue_id: string;
+      description?: string | null;
+      /**
+       * @description Inscreve o criador como jogador
+       * @default false
+       */
+      join: boolean;
+    };
+    CancelEventRequest: {
+      /** @example Previsão de chuva forte */
+      reason?: string | null;
+    };
+    Event: {
+      /** Format: uuid */
+      id: string;
+      creator: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      };
+      /** Format: date-time */
+      starts_at: string;
+      category: components['schemas']['Category'];
+      /**
+       * @description Categorias de jogador que podem se inscrever
+       * @example [
+       *       "B",
+       *       "C",
+       *       "D"
+       *     ]
+       */
+      allowed_categories: components['schemas']['Category'][];
+      gender: components['schemas']['EventGender'];
+      max_players: number;
+      registered_count: number;
+      spots_left: number;
+      /** @description Só em eventos `misto` */
+      spots_left_by_gender?: {
+        masculino: number;
+        feminino: number;
+      };
+      venue: components['schemas']['Venue'];
+      description: string | null;
+      /** @enum {string} */
+      status: 'open' | 'cancelled';
+      cancel_reason: string | null;
+      waitlist_count: number;
+      /** @description O usuário autenticado está inscrito */
+      is_registered: boolean;
+      /** @description O usuário autenticado está na lista de espera */
+      is_waitlisted: boolean;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      updated_at: string;
+    };
+    Participant: {
+      /** Format: uuid */
+      user_id: string;
+      name: string;
+      gender: components['schemas']['Gender'];
+      category: components['schemas']['Category'];
+      /** Format: date-time */
+      registered_at: string;
+    };
+    WaitlistEntry: {
+      position: number;
+      /** Format: uuid */
+      user_id: string;
+      name: string;
+      gender: components['schemas']['Gender'];
+      category: components['schemas']['Category'];
+      /** Format: date-time */
+      joined_at: string;
+    };
+    EventDetails: components['schemas']['Event'] & {
+      participants: components['schemas']['Participant'][];
+      waitlist: components['schemas']['WaitlistEntry'][];
+    };
+    EventList: {
+      events: components['schemas']['Event'][];
+      /** @description `true` se havia mais de 500 eventos e a lista foi cortada */
+      truncated: boolean;
+    };
+    MyEvents: {
+      created: components['schemas']['Event'][];
+      joined: components['schemas']['Event'][];
+      waitlisted: components['schemas']['Event'][];
+    };
+  };
+  responses: {
+    /** @description `invalid_json` (corpo malformado ou campo desconhecido) ou `invalid_query` */
+    BadRequest: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description `unauthorized`: token ausente, inválido, expirado ou de conta excluída */
+    Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description `forbidden`: só o organizador pode realizar esta ação */
+    Forbidden: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description `not_found` (evento inexistente ou ID malformado) ou `player_not_registered` */
+    NotFound: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /**
+     * @description Regra de negócio violada. Códigos: `event_full`, `gender_spots_full`, `gender_not_allowed`,
+     *     `category_not_allowed`, `already_registered`, `not_registered`, `event_cancelled`,
+     *     `event_started`, `leave_deadline_passed`, `already_waitlisted`, `not_waitlisted`, `event_has_spots`.
+     */
+    Conflict: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description `validation_error`: dados inválidos; `fields` traz a mensagem de cada campo */
+    ValidationError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description `too_many_attempts`: muitas tentativas que falharam a partir deste IP; aguarde `Retry-After` segundos */
+    TooManyAttempts: {
+      headers: {
+        /** @description Segundos até poder tentar de novo */
+        'Retry-After'?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+  };
+  parameters: {
+    /** @description ID do evento */
+    EventId: string;
+    /** @description Início do intervalo (RFC 3339). Padrão = agora. */
+    From: string;
+    /** @description Fim do intervalo (RFC 3339). Padrão = from + 31 dias; máximo 93 dias. */
+    To: string;
+    CategoryFilter: components['schemas']['Category'];
+    GenderFilter: components['schemas']['EventGender'];
+  };
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;

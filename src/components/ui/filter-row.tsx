@@ -16,7 +16,13 @@ type Props<T extends string> = {
 };
 
 // Linha de filtro com rolagem horizontal: "Todos" + uma opção por valor.
-export function FilterRow<T extends string>({ label, options, value, onChange, allLabel = 'Todos' }: Props<T>) {
+export function FilterRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  allLabel = 'Todos',
+}: Props<T>) {
   const theme = useTheme();
   const all: { value: T | null; label: string }[] = [{ value: null, label: allLabel }, ...options];
 
@@ -47,7 +53,9 @@ export function FilterRow<T extends string>({ label, options, value, onChange, a
                 },
                 pressed && styles.pressed,
               ]}>
-              <Text style={[styles.text, { color: selected ? theme.onPrimary : theme.text }]}>{opt.label}</Text>
+              <Text style={[styles.text, { color: selected ? theme.onPrimary : theme.text }]}>
+                {opt.label}
+              </Text>
             </Pressable>
           );
         })}

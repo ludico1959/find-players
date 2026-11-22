@@ -40,6 +40,17 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="(app)" />
+        <Stack.Screen
+          name="evento/[id]"
+          options={{
+            headerShown: true,
+            title: 'Detalhes do jogo',
+            headerBackTitle: 'Voltar',
+            headerTintColor: Colors.light.primary,
+            headerStyle: { backgroundColor: Colors.light.background },
+            headerShadowVisible: false,
+          }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />

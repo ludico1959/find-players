@@ -31,3 +31,20 @@ export function listEvents(f: EventFilters = {}) {
 export async function listVenues() {
   return (await api<Schemas['VenueList']>('GET', '/venues')).venues;
 }
+
+export type EventDetails = Schemas['EventDetails'];
+
+// GET /events/{id} — jogo com inscritos e lista de espera.
+export function getEvent(id: string) {
+  return api<EventDetails>('GET', `/events/${id}`);
+}
+
+// Inscrição e lista de espera do usuário logado.
+export const joinEvent = (id: string) => api<Event>('POST', `/events/${id}/registrations`);
+export const leaveEvent = (id: string) => api<void>('DELETE', `/events/${id}/registrations/me`);
+export const joinWaitlist = (id: string) => api<Event>('POST', `/events/${id}/waitlist`);
+export const leaveWaitlist = (id: string) => api<void>('DELETE', `/events/${id}/waitlist/me`);
+
+// Só o organizador: remove um jogador (a vaga vai para a lista de espera).
+export const removePlayer = (id: string, userId: string) =>
+  api<Event>('DELETE', `/events/${id}/registrations/${userId}`);

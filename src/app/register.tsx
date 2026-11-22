@@ -55,7 +55,13 @@ export default function RegisterScreen() {
     setError(null);
     setLoading(true);
     try {
-      await signUp({ name: name.trim(), email: email.trim(), password, gender: gender!, category: category! });
+      await signUp({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        gender: gender!,
+        category: category!,
+      });
     } catch (e) {
       const d = describeError(e);
       setError(d.message);
@@ -77,7 +83,13 @@ export default function RegisterScreen() {
 
       <FormError message={error} />
 
-      <TextField label="Nome" value={name} onChangeText={edit('name', setName)} autoComplete="name" error={fields.name} />
+      <TextField
+        label="Nome"
+        value={name}
+        onChangeText={edit('name', setName)}
+        autoComplete="name"
+        error={fields.name}
+      />
       <TextField
         label="Email"
         value={email}
@@ -98,7 +110,13 @@ export default function RegisterScreen() {
         hint="Mínimo de 8 caracteres"
         error={fields.password}
       />
-      <ChoiceChips label="Gênero" options={GENDER_OPTIONS} value={gender} onChange={edit('gender', setGender)} error={fields.gender} />
+      <ChoiceChips
+        label="Gênero"
+        options={GENDER_OPTIONS}
+        value={gender}
+        onChange={edit('gender', setGender)}
+        error={fields.gender}
+      />
       <ChoiceChips
         label="Categoria"
         options={CATEGORY_OPTIONS}
@@ -124,5 +142,10 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.two, marginBottom: Spacing.two },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.two },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
 });

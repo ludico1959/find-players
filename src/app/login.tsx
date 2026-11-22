@@ -38,7 +38,9 @@ export default function LoginScreen() {
         <ThemedText type="subtitle" themeColor="primary">
           Find Players
         </ThemedText>
-        <ThemedText themeColor="textSecondary">Encontre parceiros e complete seu jogo de beach tennis.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Encontre parceiros e complete seu jogo de beach tennis.
+        </ThemedText>
       </View>
 
       <FormError message={error} />
@@ -79,5 +81,10 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.two, marginBottom: Spacing.three },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.two },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
 });

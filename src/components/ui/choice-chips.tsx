@@ -16,7 +16,14 @@ type Props<T extends string> = {
 };
 
 // Grupo de botões para escolher uma opção (ex.: gênero, categoria).
-export function ChoiceChips<T extends string>({ label, options, value, onChange, error, hint }: Props<T>) {
+export function ChoiceChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  error,
+  hint,
+}: Props<T>) {
   const theme = useTheme();
 
   return (
