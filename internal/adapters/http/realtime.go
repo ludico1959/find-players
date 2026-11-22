@@ -45,16 +45,19 @@ const (
 // Hub mantém as conexões WebSocket e repassa as mudanças de eventos a quem as acompanha.
 // É ao mesmo tempo adaptador de entrada (conexões dos clientes) e de saída (ports.ChangeHandler).
 type Hub struct {
-	auth   ports.Authenticator
-	logger *slog.Logger
+	auth           ports.Authenticator
+	logger         *slog.Logger
+	allowedOrigins []string
 
 	mu      sync.RWMutex
 	clients map[*wsClient]struct{}
 	closed  bool
 }
 
-func NewHub(auth ports.Authenticator, logger *slog.Logger) *Hub {
-	return &Hub{auth: auth, logger: logger, clients: map[*wsClient]struct{}{}}
+// allowedOrigins: origens de navegador aceitas além da própria API (as mesmas do CORS).
+// O app nativo não envia Origin e é sempre aceito.
+func NewHub(auth ports.Authenticator, logger *slog.Logger, allowedOrigins ...string) *Hub {
+	return &Hub{auth: auth, logger: logger, allowedOrigins: allowedOrigins, clients: map[*wsClient]struct{}{}}
 }
 
 type wsClient struct {
@@ -182,7 +185,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetReadDeadline(time.Time{})
 	_ = rc.SetWriteDeadline(time.Time{})
 
-	conn, err := websocket.Accept(w, r, nil)
+	// Sem OriginPatterns, o pacote recusa navegadores de outra origem (proteção contra sites
+	// alheios abrindo conexões); as origens configuradas são comparadas por inteiro.
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.allowedOrigins})
 	if err != nil {
 		return // Accept já respondeu com o erro
 	}

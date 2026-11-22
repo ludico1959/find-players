@@ -51,6 +51,8 @@ services:
       AUTH_ATTEMPT_LIMIT: ${AUTH_ATTEMPT_LIMIT:-20}
       # true só se a API estiver atrás de um proxy reverso (Caddy, Nginx)
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      # Origens de navegador liberadas (Expo Web roda em http://localhost:8081). Vazio = desativado.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:

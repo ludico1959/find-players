@@ -35,6 +35,8 @@ func TestLoad_Defaults(t *testing.T) {
 		t.Errorf("Location: %v", cfg.Location)
 	case cfg.AuthAttemptLimit != 20 || cfg.TrustProxy:
 		t.Errorf("limite/proxy: %d %v", cfg.AuthAttemptLimit, cfg.TrustProxy)
+	case cfg.CORSAllowedOrigins != nil:
+		t.Errorf("CORS deve vir desativado: %v", cfg.CORSAllowedOrigins)
 	case cfg.ShutdownTimeout != 10*time.Second:
 		t.Errorf("ShutdownTimeout: %v", cfg.ShutdownTimeout)
 	}
@@ -72,6 +74,24 @@ func TestLoad_Overrides(t *testing.T) {
 	if cfg.HTTPAddr != ":9090" || cfg.JWTTTL != 24*time.Hour || cfg.PushDriver != "log" ||
 		cfg.Location != time.UTC || cfg.AuthAttemptLimit != 0 || !cfg.TrustProxy {
 		t.Errorf("valores não aplicados: %+v", cfg)
+	}
+}
+
+func TestLoad_CORSOrigins(t *testing.T) {
+	setBase(t)
+	t.Setenv("CORS_ALLOWED_ORIGINS", " http://localhost:8081, HTTPS://App.Exemplo.com ,")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cfg.CORSAllowedOrigins, " ") != "http://localhost:8081 https://app.exemplo.com" {
+		t.Errorf("origens: %v", cfg.CORSAllowedOrigins)
+	}
+	for _, bad := range []string{"*", "localhost:8081", "http://localhost:8081/", "ftp://x.com", "http://*.exemplo.com", "http://u@x.com"} {
+		t.Setenv("CORS_ALLOWED_ORIGINS", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CORS_ALLOWED_ORIGINS") {
+			t.Errorf("%q deveria ser recusada: %v", bad, err)
+		}
 	}
 }
 
