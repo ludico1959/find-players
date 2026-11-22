@@ -57,6 +57,17 @@ func (c Category) CanPlayIn(event Category) bool {
 	return p-e >= -1 && p-e <= 1
 }
 
+// PlayableEvents retorna as categorias de evento em que um jogador desta categoria pode jogar.
+func (c Category) PlayableEvents() []Category {
+	var out []Category
+	for _, e := range Categories {
+		if c.CanPlayIn(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // AllowedPlayers retorna as categorias de jogador aceitas em um evento desta categoria.
 func (c Category) AllowedPlayers() []Category {
 	var out []Category
@@ -84,6 +95,15 @@ type User struct {
 	Gender       Gender
 	Category     Category
 	CreatedAt    time.Time
+	// PasswordChangedAt: última troca ou redefinição de senha (zero = nunca).
+	// Tokens emitidos antes disso deixam de valer.
+	PasswordChangedAt time.Time
+}
+
+// TokenRevoked informa se um token emitido em issuedAt foi invalidado por uma troca de
+// senha posterior. O "iat" do JWT tem precisão de segundos, então a comparação também.
+func (u User) TokenRevoked(issuedAt time.Time) bool {
+	return !u.PasswordChangedAt.IsZero() && issuedAt.Before(u.PasswordChangedAt.Truncate(time.Second))
 }
 
 // NewUserInput são os dados brutos de cadastro.

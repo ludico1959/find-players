@@ -1,0 +1,15 @@
+# Dependabot abre pull requests quando sai versão nova (ou correção de segurança) de uma
+# dependência. O CI roda em cada PR, então dá para aceitar com segurança.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      go-dependencies: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }

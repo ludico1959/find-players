@@ -8,6 +8,14 @@ info:
     ## Autenticação
     Cadastre-se em `POST /auth/register` ou entre em `POST /auth/login` e envie o token em todas as
     outras rotas: `Authorization: Bearer <token>`. O token expira em 7 dias (configurável).
+    Trocar ou redefinir a senha invalida os tokens emitidos antes (os outros aparelhos saem da conta).
+
+    Esqueceu a senha? `POST /auth/password/forgot` envia um código de 6 dígitos por email
+    (válido por 15 minutos, 5 tentativas) e `POST /auth/password/reset` define a senha nova.
+
+    **Limite de tentativas:** login, pedido de código e redefinição aceitam um número limitado de
+    tentativas *que falharam* por IP (padrão: 20 a cada 15 minutos). Acima disso a resposta é `429`
+    com o cabeçalho `Retry-After` (segundos). Tentativas certas não contam.
 
     ## Erros
     Todas as respostas de erro têm o formato `{"error": {"code", "message", "fields"}}`.
@@ -19,6 +27,8 @@ info:
       `misto` são duplas de 1 homem + 1 mulher (vagas pares, cada gênero ocupa no máximo metade).
     - **Categoria:** de A (mais alta) a E. O jogador entra em eventos da própria categoria, uma acima
       ou uma abaixo (`allowed_categories`).
+    - **Local:** escolhido de uma lista fechada de locais pré-cadastrados (`GET /venues`); não há
+      endereço em texto livre.
     - **Desistência:** até 2 horas antes do início. O organizador pode remover jogadores a qualquer momento.
     - **Lista de espera:** quando o evento está lotado. Ao abrir vaga, o primeiro elegível da fila entra
       automaticamente e recebe uma notificação.
@@ -104,6 +114,53 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyAttempts" }
+
+  /auth/password/forgot:
+    post:
+      tags: [Autenticação]
+      summary: Esqueci minha senha (envia código por email)
+      description: |
+        Se o email estiver cadastrado, envia um código de 6 dígitos válido por 15 minutos. A resposta
+        é sempre `204`, exista o email ou não. Pedidos repetidos em menos de 1 minuto não geram
+        novo email (o código anterior continua valendo). Um novo pedido invalida o código anterior.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ForgotPasswordRequest" }
+      responses:
+        "204": { description: Pedido recebido }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyAttempts" }
+
+  /auth/password/reset:
+    post:
+      tags: [Autenticação]
+      summary: Redefine a senha com o código recebido
+      description: |
+        Troca a senha, invalida as sessões abertas em outros aparelhos e já devolve um token (como o
+        login). Após 5 tentativas erradas o código é descartado: é preciso pedir outro.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "200":
+          description: Senha redefinida e usuário autenticado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400":
+          description: "`invalid_reset_code` (código errado, vencido, esgotado ou email sem pedido) ou `invalid_json`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyAttempts" }
 
   /me:
     get:
@@ -163,8 +220,15 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      description: |
+        Invalida os tokens emitidos antes da troca: os outros aparelhos precisam entrar de novo.
+        O aparelho que fez a troca recebe um token novo na resposta e deve passar a usá-lo.
       responses:
-        "204": { description: Senha alterada }
+        "200":
+          description: Senha alterada; use o token novo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -218,16 +282,49 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /venues:
+    get:
+      tags: [Eventos]
+      summary: Locais onde é possível marcar jogos
+      description: |
+        Lista fechada de locais pré-cadastrados (ativos), em ordem alfabética. Ao criar ou editar um
+        evento, o app envia o `id` escolhido em `venue_id`. Novos locais são cadastrados pela equipe
+        do projeto (migração no banco), o que garante que os jogos acontecem em lugares conhecidos.
+      responses:
+        "200":
+          description: Locais
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VenueList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /events:
     get:
       tags: [Eventos]
       summary: Calendário de eventos
-      description: Eventos abertos no intervalo (padrão próximos 31 dias, máximo 93), ordenados por data.
+      description: |
+        Eventos abertos no intervalo (padrão próximos 31 dias, máximo 93), ordenados por data.
+        Retorna no máximo 500 eventos; se houver mais, `truncated` vem `true` e o app deve pedir um
+        intervalo menor ou usar filtros.
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/CategoryFilter"
         - $ref: "#/components/parameters/GenderFilter"
+        - name: eligible
+          in: query
+          description: |
+            `true`: só eventos em que o usuário pode jogar (gênero aceito e categoria compatível).
+            Eventos lotados continuam aparecendo, pois dá para entrar na lista de espera.
+          schema: { type: boolean, default: false }
+        - name: q
+          in: query
+          description: Busca no nome, bairro e cidade do local e na descrição, sem diferenciar maiúsculas nem acentos ("praca" encontra "Praça").
+          schema: { type: string, maxLength: 100, example: arena }
+        - name: venue_id
+          in: query
+          description: Só eventos neste local (ID de `GET /venues`).
+          schema: { type: string, example: exemplo-arena-centro }
       responses:
         "200":
           description: Eventos
@@ -497,6 +594,15 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    TooManyAttempts:
+      description: "`too_many_attempts`: muitas tentativas que falharam a partir deste IP; aguarde `Retry-After` segundos"
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
     Error:
@@ -569,6 +675,28 @@ components:
         email: { type: string, format: email, example: ana@example.com }
         password: { type: string, example: senhaforte }
 
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, example: ana@example.com }
+
+    ResetPasswordRequest:
+      type: object
+      required: [email, code, new_password]
+      additionalProperties: false
+      properties:
+        email: { type: string, example: ana@example.com }
+        code: { type: string, pattern: "^[0-9]{6}$", example: "042517", description: Código de 6 dígitos recebido por email }
+        new_password: { type: string, minLength: 8, example: novasenha1 }
+
+    TokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: JWT }
+
     UpdateProfileRequest:
       type: object
       additionalProperties: false
@@ -599,28 +727,56 @@ components:
       properties:
         token: { type: string, example: "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]" }
 
+    Venue:
+      type: object
+      required: [id, name, address, neighborhood, city]
+      properties:
+        id: { type: string, example: exemplo-arena-centro, description: Identificador estável do local (use em `venue_id`) }
+        name: { type: string, example: Arena Centro (exemplo) }
+        address: { type: string, example: "Rua Exemplo, 100" }
+        neighborhood: { type: string, example: Centro }
+        city: { type: string, example: Cidade Exemplo }
+
+    VenueList:
+      type: object
+      required: [venues]
+      properties:
+        venues:
+          type: array
+          items: { $ref: "#/components/schemas/Venue" }
+
     EventInput:
       type: object
-      required: [starts_at, category, gender, max_players, location]
+      required: [starts_at, category, gender, max_players, venue_id]
       additionalProperties: false
       properties:
         starts_at: { type: string, format: date-time, description: Deve ser no futuro, example: "2026-11-21T19:00:00-03:00" }
         category: { $ref: "#/components/schemas/Category" }
         gender: { $ref: "#/components/schemas/EventGender" }
         max_players: { type: integer, minimum: 2, maximum: 64, description: "No misto: par e no mínimo 4", example: 4 }
-        location: { type: string, maxLength: 200, example: Arena Praia Clube }
+        venue_id:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 64
+          description: ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
+          example: exemplo-arena-centro
         description: { type: string, nullable: true, maxLength: 1000, example: Trazer bolas }
 
     CreateEventRequest:
       type: object
-      required: [starts_at, category, gender, max_players, location]
+      required: [starts_at, category, gender, max_players, venue_id]
       additionalProperties: false
       properties:
         starts_at: { type: string, format: date-time, example: "2026-11-21T19:00:00-03:00" }
         category: { $ref: "#/components/schemas/Category" }
         gender: { $ref: "#/components/schemas/EventGender" }
         max_players: { type: integer, minimum: 2, maximum: 64, example: 4 }
-        location: { type: string, maxLength: 200, example: Arena Praia Clube }
+        venue_id:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 64
+          description: ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
+          example: exemplo-arena-centro
         description: { type: string, nullable: true, maxLength: 1000 }
         join: { type: boolean, default: false, description: Inscreve o criador como jogador }
 
@@ -633,7 +789,7 @@ components:
     Event:
       type: object
       required: [id, creator, starts_at, category, allowed_categories, gender, max_players, registered_count,
-                 spots_left, location, description, status, cancel_reason, waitlist_count, is_registered,
+                 spots_left, venue, description, status, cancel_reason, waitlist_count, is_registered,
                  is_waitlisted, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
@@ -661,7 +817,7 @@ components:
           properties:
             masculino: { type: integer }
             feminino: { type: integer }
-        location: { type: string }
+        venue: { $ref: "#/components/schemas/Venue" }
         description: { type: string, nullable: true }
         status: { type: string, enum: [open, cancelled] }
         cancel_reason: { type: string, nullable: true }
@@ -707,11 +863,14 @@ components:
 
     EventList:
       type: object
-      required: [events]
+      required: [events, truncated]
       properties:
         events:
           type: array
           items: { $ref: "#/components/schemas/Event" }
+        truncated:
+          type: boolean
+          description: "`true` se havia mais de 500 eventos e a lista foi cortada"
 
     MyEvents:
       type: object

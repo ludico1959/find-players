@@ -47,12 +47,19 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer app.Close() // roda depois do Shutdown do servidor: processa as mudanças pendentes
-	logger.Info("push configurado", "driver", cfg.PushDriver)
+	logger.Info("configuração", "push_driver", cfg.PushDriver, "mail_driver", cfg.MailDriver,
+		"auth_attempt_limit", cfg.AuthAttemptLimit, "trust_proxy", cfg.TrustProxy)
 
+	// Prazos contra clientes lentos ou conexões esquecidas abertas (o WebSocket remove os
+	// seus no upgrade). WriteTimeout cobre o tempo total da resposta, incluindo o envio
+	// de email na recuperação de senha (até 15 s).
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           app.Handler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 	// Shutdown não acompanha conexões WebSocket (hijacked): o hub as fecha explicitamente.
 	srv.RegisterOnShutdown(app.Hub.Close)

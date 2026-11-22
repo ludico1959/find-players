@@ -84,16 +84,21 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (ports.
 	return ports.AuthResult{User: u, Token: token}, nil
 }
 
-// Authenticate valida o token e confirma que a conta ainda existe (não foi excluída).
+// Authenticate valida o token e confirma que a conta ainda existe (não foi excluída) e
+// que a senha não foi trocada depois que o token foi emitido.
 func (s *AuthService) Authenticate(ctx context.Context, token string) (string, error) {
-	id, err := s.tokens.Parse(token)
+	id, issuedAt, err := s.tokens.Parse(token)
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.users.FindByID(ctx, id); errors.Is(err, domain.ErrNotFound) {
+	u, err := s.users.FindByID(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
 		return "", domain.ErrUnauthorized
 	} else if err != nil {
 		return "", err
+	}
+	if u.TokenRevoked(issuedAt) {
+		return "", domain.ErrUnauthorized
 	}
 	return id, nil
 }

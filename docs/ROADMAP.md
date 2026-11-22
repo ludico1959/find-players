@@ -11,6 +11,8 @@
 | 4.1 | Lista de espera, remoção de jogador, motivo de cancelamento, prazo de 2h, perfil e conta | ✅ Concluída |
 | 5 | Tempo real (WebSocket): vagas atualizadas na tela aberta | ✅ Concluída |
 | 6 | Documentação da API (OpenAPI/Swagger) | ✅ Concluída |
+| 7 | Recuperação de senha, filtros "elegíveis" e busca, revogação de sessões, limite de tentativas, timeouts, CI com -race e govulncheck | ✅ Concluída |
+| 7.1 | Locais pré-cadastrados (lista fechada) no lugar do endereço em texto livre | ✅ Concluída |
 
 ## Valores de domínio
 
@@ -71,7 +73,7 @@ Rotas:
 Quem recebe:
 | Mudança | Destinatários | Exemplo |
 |---|---|---|
-| Jogo criado | jogadores elegíveis (gênero + faixa de categoria), exceto o criador | "Novo jogo C · Misto" / "sáb 21/11 às 19:00 em Arena Praia — 3 vagas" |
+| Jogo criado | jogadores elegíveis (gênero + faixa de categoria), exceto o criador | "Novo jogo C · Misto" / "sáb 21/11 às 19:00 em Quadras da Praça — 3 vagas" |
 | Alguém entrou | criador (se não foi ele) | "Nova inscrição" ou "Jogo completo!" |
 | Alguém saiu | criador (se não foi ele) | "Saída no seu jogo" |
 | Jogo editado / cancelado | inscritos, exceto quem fez a ação | "Jogo alterado" / "Jogo cancelado" |
@@ -167,6 +169,52 @@ compartilhado (ex.: Postgres LISTEN/NOTIFY ou Redis pub/sub).
 - `internal/server`: a montagem da aplicação saiu do `main.go` para que o teste de contrato use exatamente
   a mesma composição da API em produção.
 
+## Fase 7 — Recuperação de senha, busca e segurança ✅
+
+- **Esqueci minha senha:** `POST /auth/password/forgot {email}` → sempre `204` (não revela se o email
+  existe). Envia um código de 6 dígitos (`crypto/rand`) válido por 15 min; o banco guarda só o
+  SHA-256 do código (`password_resets`, um pedido por usuário). Pedidos repetidos em menos de 1 min
+  não geram novo email. `POST /auth/password/reset {email, code, new_password}` → `200 {token, user}`;
+  código errado/vencido/usado → `400 invalid_reset_code`. Cada tentativa é contada num `UPDATE` atômico
+  antes da comparação (tempo constante): no máximo 5 por código, mesmo com requisições em paralelo.
+- **Email:** porta `Mailer`; adaptadores `mail.SMTPMailer` (STARTTLS na 587, TLS na 465, timeout 15 s,
+  proteção contra injeção de cabeçalho, assunto/corpo UTF-8) e `mail.LogMailer` (dev/CI). `MAIL_DRIVER`.
+- **Sessões revogadas na troca de senha:** `users.password_changed_at`; `Authenticate` recusa tokens com
+  `iat` anterior à troca (precisão de segundos). `PUT /me/password` passou a responder `200 {token}`
+  com um token novo para o aparelho atual (antes: `204`). A data vem do relógio da aplicação, o
+  mesmo que emite os tokens, para não revogar o token novo por diferença de relógio com o banco.
+- **Calendário:** `?eligible=true` (só eventos cujo gênero e categoria aceitam o usuário; lotados
+  continuam, por causa da lista de espera); `?q=` busca no local e na descrição sem diferenciar
+  maiúsculas nem acentos (extensão `unaccent`; `%` e `_` escapados); resposta ganhou `truncated`
+  (mais de 500 eventos no intervalo).
+- **Limite de tentativas:** por IP, só tentativas que falharam contam (login `401`, reset `400`; pedir
+  código conta sempre). Balde de fichas em memória: `AUTH_ATTEMPT_LIMIT` (padrão 20) a cada 15 min →
+  `429 too_many_attempts` + `Retry-After`. `TRUST_PROXY=true` lê o IP de `X-Forwarded-For` (último valor).
+- **Servidor:** `ReadTimeout` 15 s, `WriteTimeout` 30 s, `IdleTimeout` 120 s (além de `ReadHeaderTimeout`
+  5 s). O WebSocket remove os prazos no upgrade (`http.ResponseController`).
+- **Configuração:** `JWT_SECRET` sem valor padrão no compose (antes havia um segredo público de
+  desenvolvimento); `config.Load` com testes (100%).
+- **CI:** `go test -race`, `govulncheck`; Dependabot (Go, Actions, Docker).
+- Migração `000006_password_reset_search`.
+
+## Fase 7.1 — Locais pré-cadastrados ✅
+
+Decisão: o local do jogo deixa de ser texto livre e passa a ser escolhido de uma **lista fechada**
+(garante que o jogo acontece num lugar conhecido/seguro). Google Maps ficou de fora.
+
+- Tabela `venues` (`id` slug estável, nome, endereço, bairro, cidade, `active`), cadastrada **só por
+  migração** (não há papel de administrador). Migração `000007_venues` traz 4 **locais de exemplo**
+  (`exemplo-...`), a substituir pelos reais antes do deploy (receita no README).
+- `events.location` (texto) foi substituída por `events.venue_id` (FK, `ON DELETE RESTRICT`: um local
+  em uso não pode ser apagado, só desativado). Eventos antigos foram para `exemplo-arena-centro`.
+- `GET /venues`: locais ativos em ordem alfabética. Evento: entrada `venue_id`, resposta `venue {id, name,
+  address, neighborhood, city}`. Local inexistente ou desativado → `422` em `venue_id`; um evento num local
+  desativado continua editável, mas não dá para criar evento novo nele nem mudar um evento para ele.
+- Calendário: filtro `venue_id`; a busca `q` procura no nome, bairro e cidade do local e na descrição.
+- Notificações usam o nome do local ("... em Quadras da Praça").
+- Porta `VenueRepository`, caso de uso `VenueUseCases` (implementado por `EventService`). O local é
+  buscado **antes** da transação de edição (que trava o evento), para não ocupar duas conexões do pool.
+
 ## Como rodar
 
 ```bash
@@ -177,7 +225,8 @@ make down
 
 Testes: `go test ./...` (unitários) e, com o banco no ar,
 `TEST_DATABASE_URL=postgres://findplayers:findplayers@localhost:5432/findplayers?sslmode=disable go test ./...`
-(inclui integração dos repositórios e o teste de contrato OpenAPI). Regressão: `scripts/smoke.sh`.
+(inclui integração dos repositórios e o teste de contrato OpenAPI). Regressão: `scripts/smoke.sh`
+(antes, `cp .env.example .env` e defina `JWT_SECRET`; veja o README).
 Documentação: http://localhost:8080/docs
 
 Observação: o `make` não está instalado nesta máquina (`sudo apt install make`). O Go está em `/usr/local/go/bin` — adicione ao PATH se `go` não for encontrado.

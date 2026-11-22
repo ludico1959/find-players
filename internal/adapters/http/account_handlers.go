@@ -50,11 +50,13 @@ func (h accountHandlers) changePassword(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if err := h.accounts.ChangePassword(r.Context(), userIDFrom(r.Context()), req.CurrentPassword, req.NewPassword); err != nil {
+	token, err := h.accounts.ChangePassword(r.Context(), userIDFrom(r.Context()), req.CurrentPassword, req.NewPassword)
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	// Os outros aparelhos são desconectados; este recebe um token novo.
+	writeJSON(w, http.StatusOK, map[string]string{"token": token})
 }
 
 type deleteAccountRequest struct {

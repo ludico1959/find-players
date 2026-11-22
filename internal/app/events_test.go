@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -35,6 +36,9 @@ func (r *fakeEventRepo) state(id string) (*domain.EventState, error) {
 	e, ok := r.events[id]
 	if !ok {
 		return nil, domain.ErrNotFound
+	}
+	if v, ok := testVenues.byID[e.Venue.ID]; ok {
+		e.Venue = v // como o JOIN com venues no repositório real
 	}
 	var ps []domain.Participant
 	for _, uid := range r.regs[id] {
@@ -89,10 +93,15 @@ func (r *fakeEventRepo) List(_ context.Context, f domain.EventFilter) ([]domain.
 			f.ParticipantID != "" && !slices.Contains(r.regs[id], f.ParticipantID),
 			f.WaitlistUserID != "" && !slices.Contains(r.waitlist[id], f.WaitlistUserID),
 			!f.IncludeCancelled && e.Status == domain.EventCancelled,
+			len(f.Genders) > 0 && !slices.Contains(f.Genders, e.Gender),
+			len(f.Categories) > 0 && !slices.Contains(f.Categories, e.Category),
 			e.StartsAt.Before(f.From):
 			continue
 		}
 		out = append(out, e)
+	}
+	if f.Limit > 0 && len(out) > f.Limit {
+		out = out[:f.Limit]
 	}
 	return out, nil
 }
@@ -159,6 +168,34 @@ func (p *recordingPublisher) types() []domain.ChangeType {
 	return out
 }
 
+// fakeVenueRepo: locais pré-cadastrados em memória.
+type fakeVenueRepo struct{ byID map[string]domain.Venue }
+
+func (r fakeVenueRepo) List(context.Context) ([]domain.Venue, error) {
+	var out []domain.Venue
+	for _, v := range r.byID {
+		if v.Active {
+			out = append(out, v)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.Venue) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+func (r fakeVenueRepo) FindByID(_ context.Context, id string) (domain.Venue, error) {
+	v, ok := r.byID[id]
+	if !ok {
+		return domain.Venue{}, domain.ErrNotFound
+	}
+	return v, nil
+}
+
+var testVenues = fakeVenueRepo{byID: map[string]domain.Venue{
+	"arena-centro": {ID: "arena-centro", Name: "Arena Centro", Address: "Rua A, 1", Neighborhood: "Centro", City: "Cidade", Active: true},
+	"quadra-sul":   {ID: "quadra-sul", Name: "Quadra Sul", Address: "Rua B, 2", Neighborhood: "Sul", City: "Cidade", Active: true},
+	"desativada":   {ID: "desativada", Name: "Arena Antiga", Address: "Rua C, 3", Neighborhood: "Norte", City: "Cidade", Active: false},
+}}
+
 type eventFixture struct {
 	svc   *EventService
 	users *fakeUserRepo
@@ -171,7 +208,7 @@ func newEventFixture() eventFixture {
 	repo := newFakeEventRepo(users)
 	pub := &recordingPublisher{}
 	return eventFixture{
-		svc:   NewEventService(repo, users, pub, func() time.Time { return testNow }),
+		svc:   NewEventService(repo, users, testVenues, pub, func() time.Time { return testNow }),
 		users: users,
 		repo:  repo,
 		pub:   pub,
@@ -194,7 +231,7 @@ func eventInput(g domain.EventGender, maxPlayers int) domain.EventInput {
 		Category:   domain.CategoryC,
 		Gender:     g,
 		MaxPlayers: maxPlayers,
-		Location:   "Arena",
+		VenueID:    "arena-centro",
 	}
 }
 
@@ -517,7 +554,7 @@ func TestRemovePlayer_PublishesTarget(t *testing.T) {
 
 func newAccountFixture() (eventFixture, *AccountService) {
 	f := newEventFixture()
-	return f, NewAccountService(f.users, &fakeHasher{}, f.svc)
+	return f, NewAccountService(f.users, &fakeHasher{}, fakeTokens{}, f.svc, time.Now)
 }
 
 func TestUpdateProfile_BlocksIncompatibleChange(t *testing.T) {
@@ -546,19 +583,26 @@ func TestChangePassword(t *testing.T) {
 	f, acc := newAccountFixture()
 	ctx := context.Background()
 	me := f.addUser(domain.GenderMasculino)
-	_ = f.users.UpdatePassword(ctx, me, "hash:senhaantiga")
+	_ = f.users.UpdatePassword(ctx, me, "hash:senhaantiga", time.Time{})
 
-	if err := acc.ChangePassword(ctx, me, "errada123", "senhanova1"); err == nil {
+	if _, err := acc.ChangePassword(ctx, me, "errada123", "senhanova1"); err == nil {
 		t.Error("senha atual errada deveria ser recusada")
 	}
-	if err := acc.ChangePassword(ctx, me, "senhaantiga", "curta"); err == nil {
+	if _, err := acc.ChangePassword(ctx, me, "senhaantiga", "curta"); err == nil {
 		t.Error("nova senha curta deveria ser recusada")
 	}
-	if err := acc.ChangePassword(ctx, me, "senhaantiga", "senhanova1"); err != nil {
+	if !f.users.byID[me].PasswordChangedAt.IsZero() {
+		t.Error("tentativas recusadas não podem registrar troca de senha")
+	}
+	token, err := acc.ChangePassword(ctx, me, "senhaantiga", "senhanova1")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if f.users.byID[me].PasswordHash != "hash:senhanova1" {
-		t.Error("senha não foi atualizada")
+	if token != "token:"+me {
+		t.Errorf("deveria devolver um token novo para o aparelho atual, veio %q", token)
+	}
+	if u := f.users.byID[me]; u.PasswordHash != "hash:senhanova1" || u.PasswordChangedAt.IsZero() {
+		t.Errorf("senha/data da troca não foram atualizadas: %+v", u)
 	}
 }
 
@@ -566,7 +610,7 @@ func TestDeleteAccount_CancelsCreatedAndLeavesJoined(t *testing.T) {
 	f, acc := newAccountFixture()
 	ctx := context.Background()
 	me, other, waiter := f.addUser(domain.GenderMasculino), f.addUser(domain.GenderMasculino), f.addUser(domain.GenderMasculino)
-	_ = f.users.UpdatePassword(ctx, me, "hash:minhasenha")
+	_ = f.users.UpdatePassword(ctx, me, "hash:minhasenha", time.Time{})
 
 	mine, _ := f.svc.Create(ctx, me, eventInput(domain.EventLivre, 4), false)
 	_, _ = f.svc.Join(ctx, mine.ID, other)
@@ -619,5 +663,118 @@ func TestWaitlistJoinLeave_PublishesForRealtime(t *testing.T) {
 	}
 	if f.pub.changes[0].Event.WaitlistCount != 1 || f.pub.changes[1].Event.WaitlistCount != 0 {
 		t.Errorf("contadores: %d, %d", f.pub.changes[0].Event.WaitlistCount, f.pub.changes[1].Event.WaitlistCount)
+	}
+}
+
+func TestList_OnlyEligible(t *testing.T) {
+	f := newEventFixture()
+	ctx := context.Background()
+	org := f.addUserCat(domain.GenderFeminino, domain.CategoryC)
+	mk := func(g domain.EventGender, c domain.Category) string {
+		in := eventInput(g, 4)
+		in.Category = c
+		ev, err := f.svc.Create(ctx, org, in, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ev.ID
+	}
+	femC, livreB, mascC, livreE := mk(domain.EventFeminino, domain.CategoryC), mk(domain.EventLivre, domain.CategoryB),
+		mk(domain.EventMasculino, domain.CategoryC), mk(domain.EventLivre, domain.CategoryE)
+	me := f.addUserCat(domain.GenderFeminino, domain.CategoryC)
+
+	ids := func(only bool) map[string]bool {
+		page, err := f.svc.List(ctx, domain.EventFilter{From: testNow, ViewerID: me, OnlyEligible: only})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, e := range page.Events {
+			out[e.ID] = true
+		}
+		return out
+	}
+	if all := ids(false); len(all) != 4 {
+		t.Errorf("sem filtro: %d eventos, esperado 4", len(all))
+	}
+	got := ids(true)
+	if !got[femC] || !got[livreB] || got[mascC] || got[livreE] || len(got) != 2 {
+		t.Errorf("elegíveis para mulher C: %v (esperado feminino C e livre B)", got)
+	}
+}
+
+func TestList_TruncatesAboveMax(t *testing.T) {
+	f := newEventFixture()
+	ctx := context.Background()
+	org := f.addUser(domain.GenderMasculino)
+	for i := 0; i < domain.MaxListResults+1; i++ {
+		if _, err := f.svc.Create(ctx, org, eventInput(domain.EventLivre, 4), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := f.svc.List(ctx, domain.EventFilter{From: testNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !page.Truncated || len(page.Events) != domain.MaxListResults {
+		t.Errorf("esperava %d eventos e truncated=true, veio %d e %v", domain.MaxListResults, len(page.Events), page.Truncated)
+	}
+}
+
+func TestVenues_OnlyRegisteredAndActive(t *testing.T) {
+	f := newEventFixture()
+	ctx := context.Background()
+	org := f.addUser(domain.GenderMasculino)
+	fieldIs := func(t *testing.T, err error, want string) {
+		t.Helper()
+		var verr *domain.ValidationError
+		if !errors.As(err, &verr) || verr.Fields["venue_id"] != want {
+			t.Errorf("esperava venue_id = %q, veio %v", want, err)
+		}
+	}
+
+	in := eventInput(domain.EventLivre, 4)
+	in.VenueID = "nao-existe"
+	_, err := f.svc.Create(ctx, org, in, false)
+	fieldIs(t, err, domain.VenueNotFoundMsg)
+
+	in.VenueID = "desativada"
+	_, err = f.svc.Create(ctx, org, in, false)
+	fieldIs(t, err, domain.VenueInactiveMsg)
+
+	ev, err := f.svc.Create(ctx, org, eventInput(domain.EventLivre, 4), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev.Venue.Name != "Arena Centro" || ev.Venue.Neighborhood != "Centro" {
+		t.Errorf("evento deveria trazer os dados do local: %+v", ev.Venue)
+	}
+
+	// Trocar de local: para outro ativo, sim; para um desativado, não.
+	in = eventInput(domain.EventLivre, 4)
+	in.VenueID = "quadra-sul"
+	if ev, err = f.svc.Update(ctx, ev.ID, org, in); err != nil || ev.Venue.Name != "Quadra Sul" {
+		t.Fatalf("troca para local ativo: %+v, %v", ev.Venue, err)
+	}
+	in.VenueID = "desativada"
+	_, err = f.svc.Update(ctx, ev.ID, org, in)
+	fieldIs(t, err, domain.VenueInactiveMsg)
+
+	// Evento que já está num local desativado continua editável sem trocar de local.
+	old := f.repo.events[ev.ID]
+	old.Venue = domain.Venue{ID: "desativada"}
+	f.repo.events[ev.ID] = old
+	in.MaxPlayers = 6
+	if _, err := f.svc.Update(ctx, ev.ID, org, in); err != nil {
+		t.Errorf("manter o local desativado deveria ser permitido: %v", err)
+	}
+
+	venues, _ := f.svc.ListVenues(ctx)
+	var names []string
+	for _, v := range venues {
+		names = append(names, v.Name)
+	}
+	if strings.Join(names, ",") != "Arena Centro,Quadra Sul" {
+		t.Errorf("lista deve ter só os ativos, em ordem alfabética: %v", names)
 	}
 }

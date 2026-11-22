@@ -12,19 +12,44 @@ import (
 type EventService struct {
 	events    ports.EventRepository
 	users     ports.UserRepository
+	venues    ports.VenueRepository
 	publisher ports.ChangePublisher
 	now       func() time.Time
 }
 
 // NewEventService cria o serviço. publisher pode ser nil (nenhuma mudança é publicada).
-func NewEventService(events ports.EventRepository, users ports.UserRepository, publisher ports.ChangePublisher, now func() time.Time) *EventService {
+func NewEventService(events ports.EventRepository, users ports.UserRepository, venues ports.VenueRepository,
+	publisher ports.ChangePublisher, now func() time.Time) *EventService {
 	if now == nil {
 		now = time.Now
 	}
 	if publisher == nil {
 		publisher = noopPublisher{}
 	}
-	return &EventService{events: events, users: users, publisher: publisher, now: now}
+	return &EventService{events: events, users: users, venues: venues, publisher: publisher, now: now}
+}
+
+// ListVenues retorna os locais ativos (para o app montar a lista de escolha).
+func (s *EventService) ListVenues(ctx context.Context) ([]domain.Venue, error) {
+	return s.venues.List(ctx)
+}
+
+// findVenue busca o local escolhido; inexistente vira erro de validação do campo venue_id.
+func (s *EventService) findVenue(ctx context.Context, venueID string) (domain.Venue, error) {
+	v, err := s.venues.FindByID(ctx, venueID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Venue{}, &domain.ValidationError{Fields: map[string]string{"venue_id": domain.VenueNotFoundMsg}}
+	}
+	return v, err
+}
+
+// checkVenueActive: um evento pode continuar num local desativado, mas nenhum evento novo pode
+// ser marcado nele, nem um evento existente mudar para ele. currentVenueID é vazio na criação.
+func checkVenueActive(v domain.Venue, currentVenueID string) error {
+	if !v.Active && v.ID != currentVenueID {
+		return &domain.ValidationError{Fields: map[string]string{"venue_id": domain.VenueInactiveMsg}}
+	}
+	return nil
 }
 
 type noopPublisher struct{}
@@ -36,6 +61,13 @@ func (noopPublisher) Publish(context.Context, domain.EventChange) {}
 func (s *EventService) Create(ctx context.Context, creatorID string, in domain.EventInput, join bool) (domain.Event, error) {
 	now := s.now()
 	if err := in.Validate(now); err != nil {
+		return domain.Event{}, err
+	}
+	venue, err := s.findVenue(ctx, in.VenueID)
+	if err != nil {
+		return domain.Event{}, err
+	}
+	if err := checkVenueActive(venue, ""); err != nil {
 		return domain.Event{}, err
 	}
 
@@ -83,11 +115,28 @@ func (s *EventService) Get(ctx context.Context, id, viewerID string) (ports.Even
 	return ports.EventDetails{Event: ev, Participants: participants, Waitlist: waitlist}, nil
 }
 
-func (s *EventService) List(ctx context.Context, f domain.EventFilter) ([]domain.Event, error) {
+// List é o calendário. Com OnlyEligible, mostra só os eventos em que o usuário pode jogar.
+func (s *EventService) List(ctx context.Context, f domain.EventFilter) (ports.EventPage, error) {
 	if err := f.Normalize(s.now()); err != nil {
-		return nil, err
+		return ports.EventPage{}, err
 	}
-	return s.events.List(ctx, f)
+	if f.OnlyEligible {
+		u, err := s.users.FindByID(ctx, f.ViewerID)
+		if err != nil {
+			return ports.EventPage{}, err
+		}
+		f.RestrictTo(u)
+	}
+	// Pede um a mais para saber se havia mais eventos do que o limite.
+	f.Limit = domain.MaxListResults + 1
+	events, err := s.events.List(ctx, f)
+	if err != nil {
+		return ports.EventPage{}, err
+	}
+	if len(events) > domain.MaxListResults {
+		return ports.EventPage{Events: events[:domain.MaxListResults], Truncated: true}, nil
+	}
+	return ports.EventPage{Events: events}, nil
 }
 
 // MyEvents retorna os eventos criados pelo usuário, aqueles em que está inscrito
@@ -95,6 +144,7 @@ func (s *EventService) List(ctx context.Context, f domain.EventFilter) ([]domain
 func (s *EventService) MyEvents(ctx context.Context, userID string, f domain.EventFilter) (ports.MyEvents, error) {
 	f.ViewerID = userID
 	f.IncludeCancelled = true // o usuário precisa ver que um evento dele foi cancelado
+	f.Limit = domain.MaxListResults
 	if err := f.Normalize(s.now()); err != nil {
 		return ports.MyEvents{}, err
 	}
@@ -162,7 +212,16 @@ func (s *EventService) Update(ctx context.Context, id, userID string, in domain.
 	if err != nil {
 		return domain.Event{}, err
 	}
+	// O local é buscado antes da transação (que trava o evento e ocupa uma conexão);
+	// dentro dela só se compara com o local atual, já travado.
+	venue, err := s.findVenue(ctx, in.VenueID)
+	if err != nil {
+		return domain.Event{}, err
+	}
 	ev, _, err := s.mutate(ctx, id, actor, domain.ChangeEventUpdated, func(st *domain.EventState) (domain.Mutation, error) {
+		if err := checkVenueActive(venue, st.Event.Venue.ID); err != nil {
+			return domain.Mutation{}, err
+		}
 		return st.Edit(userID, in, now)
 	})
 	return ev, err

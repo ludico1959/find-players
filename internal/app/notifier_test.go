@@ -77,7 +77,7 @@ func newNotifier() (*PushNotifier, *fakePushTokens, *fakeSender, *fakeParticipan
 // sábado, 21/11/2026 22:00 UTC = 19:00 em São Paulo
 var notifEvent = domain.Event{
 	ID: "ev-1", CreatorID: "creator", StartsAt: time.Date(2026, 11, 21, 22, 0, 0, 0, time.UTC),
-	Category: domain.CategoryC, Gender: domain.EventMisto, MaxPlayers: 4, Location: "Arena Praia",
+	Category: domain.CategoryC, Gender: domain.EventMisto, MaxPlayers: 4, Venue: domain.Venue{ID: "arena-praia", Name: "Arena Praia"},
 	MaleCount: 1, FemaleCount: 1,
 }
 

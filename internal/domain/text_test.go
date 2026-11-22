@@ -48,13 +48,9 @@ func TestTextFields_RejectControlChars(t *testing.T) {
 	}
 
 	base := func() EventInput {
-		return EventInput{StartsAt: now.Add(time.Hour), Category: CategoryC, Gender: EventLivre, MaxPlayers: 4, Location: "Arena"}
+		return EventInput{StartsAt: now.Add(time.Hour), Category: CategoryC, Gender: EventLivre, MaxPlayers: 4, VenueID: "arena"}
 	}
 	in := base()
-	in.Location = "Arena\x00"
-	fieldErr(t, in.Validate(now), "location")
-
-	in = base()
 	in.Description = ptr("trazer bolas\x00")
 	fieldErr(t, in.Validate(now), "description")
 

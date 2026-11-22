@@ -8,6 +8,7 @@ var (
 	_ ports.AuthUseCases      = (*AuthService)(nil)
 	_ ports.AccountUseCases   = (*AccountService)(nil)
 	_ ports.EventUseCases     = (*EventService)(nil)
+	_ ports.VenueUseCases     = (*EventService)(nil)
 	_ ports.PushTokenUseCases = (*PushTokenService)(nil)
 	_ ports.ChangeHandler     = (*PushNotifier)(nil)
 )

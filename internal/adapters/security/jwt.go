@@ -35,7 +35,7 @@ func (j *JWTIssuer) Issue(userID string) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(j.secret)
 }
 
-func (j *JWTIssuer) Parse(tokenString string) (string, error) {
+func (j *JWTIssuer) Parse(tokenString string) (string, time.Time, error) {
 	var claims jwt.RegisteredClaims
 	_, err := jwt.ParseWithClaims(tokenString, &claims,
 		func(*jwt.Token) (any, error) { return j.secret, nil },
@@ -44,8 +44,9 @@ func (j *JWTIssuer) Parse(tokenString string) (string, error) {
 		jwt.WithExpirationRequired(),
 		jwt.WithTimeFunc(j.now),
 	)
-	if err != nil || claims.Subject == "" {
-		return "", domain.ErrUnauthorized
+	// iat é obrigatório: sem ele não daria para invalidar o token após troca de senha.
+	if err != nil || claims.Subject == "" || claims.IssuedAt == nil {
+		return "", time.Time{}, domain.ErrUnauthorized
 	}
-	return claims.Subject, nil
+	return claims.Subject, claims.IssuedAt.Time, nil
 }

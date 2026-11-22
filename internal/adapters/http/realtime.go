@@ -175,6 +175,13 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// O http.Server tem ReadTimeout/WriteTimeout para requisições comuns; uma conexão
+	// WebSocket dura horas, então removemos esses prazos antes do upgrade. A conexão
+	// continua protegida pelo ping periódico do hub.
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
+
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return // Accept já respondeu com o erro

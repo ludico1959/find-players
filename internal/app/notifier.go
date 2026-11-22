@@ -96,7 +96,7 @@ func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) ([]notice
 		out = append(out, notice{
 			tokens: toks,
 			title:  fmt.Sprintf("Novo jogo %s · %s", ev.Category, genderLabel(ev.Gender)),
-			body:   fmt.Sprintf("%s em %s — %s", when, ev.Location, spotsLabel(ev.SpotsLeft())),
+			body:   fmt.Sprintf("%s em %s — %s", when, ev.Venue.Name, spotsLabel(ev.SpotsLeft())),
 		})
 
 	case domain.ChangePlayerJoined:
@@ -114,11 +114,11 @@ func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) ([]notice
 			break // organizador removeu a si mesmo
 		}
 		err = add([]string{c.TargetID}, "Você foi removido de um jogo",
-			fmt.Sprintf("%s removeu você do jogo de %s em %s", c.ActorName, when, ev.Location))
+			fmt.Sprintf("%s removeu você do jogo de %s em %s", c.ActorName, when, ev.Venue.Name))
 
 	case domain.ChangeWaitlistPromoted:
 		err = add([]string{c.ActorID}, "Abriu vaga! Você está no jogo",
-			fmt.Sprintf("Você saiu da lista de espera e está confirmado no jogo de %s em %s", when, ev.Location))
+			fmt.Sprintf("Você saiu da lista de espera e está confirmado no jogo de %s em %s", when, ev.Venue.Name))
 		if err == nil {
 			err = toCreator("Nova inscrição", fmt.Sprintf("%s entrou pela lista de espera no jogo de %s (%d/%d)", c.ActorName, when, ev.Registered(), ev.MaxPlayers))
 		}
@@ -126,7 +126,7 @@ func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) ([]notice
 	case domain.ChangeEventUpdated:
 		var ids []string
 		if ids, err = n.participantsExcept(ctx, ev.ID, c.ActorID); err == nil {
-			err = add(ids, "Jogo alterado", fmt.Sprintf("Confira: agora é %s em %s", when, ev.Location))
+			err = add(ids, "Jogo alterado", fmt.Sprintf("Confira: agora é %s em %s", when, ev.Venue.Name))
 		}
 
 	case domain.ChangeEventCancelled:
@@ -138,7 +138,7 @@ func (n *PushNotifier) plan(ctx context.Context, c domain.EventChange) ([]notice
 				for _, w := range wl {
 					ids = append(ids, w.UserID)
 				}
-				body := fmt.Sprintf("%s cancelou o jogo de %s em %s", c.ActorName, when, ev.Location)
+				body := fmt.Sprintf("%s cancelou o jogo de %s em %s", c.ActorName, when, ev.Venue.Name)
 				if ev.CancelReason != nil {
 					body += ". Motivo: " + *ev.CancelReason
 				}

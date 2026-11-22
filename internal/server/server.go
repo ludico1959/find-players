@@ -11,6 +11,7 @@ import (
 
 	"find-players/internal/adapters/dispatch"
 	httpadapter "find-players/internal/adapters/http"
+	"find-players/internal/adapters/mail"
 	"find-players/internal/adapters/postgres"
 	"find-players/internal/adapters/push"
 	"find-players/internal/adapters/security"
@@ -39,6 +40,13 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 		sender = push.NewLogSender(logger)
 	}
 
+	var mailer ports.Mailer = mail.NewLogMailer(logger)
+	if cfg.MailDriver == "smtp" {
+		if mailer, err = mail.NewSMTPMailer(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom); err != nil {
+			return nil, err
+		}
+	}
+
 	hasher := security.NewBcryptHasher(cfg.BcryptCost)
 	authService, err := app.NewAuthService(users, hasher, tokens)
 	if err != nil {
@@ -53,16 +61,21 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 		hub,
 	)
 
-	eventService := app.NewEventService(events, users, publisher, time.Now)
+	eventService := app.NewEventService(events, users, postgres.NewVenueRepository(pool), publisher, time.Now)
 
 	handler := httpadapter.NewRouter(httpadapter.Deps{
-		DB:      pool,
-		Auth:    authService,
-		Events:  eventService,
-		Push:    app.NewPushTokenService(pushTokens, sender),
-		Account: app.NewAccountService(users, hasher, eventService),
-		Hub:     hub,
-		Logger:  logger,
+		DB:   pool,
+		Auth: authService,
+		PasswordReset: app.NewPasswordResetService(users, postgres.NewPasswordResetRepository(pool),
+			mailer, hasher, tokens, time.Now),
+		Events:           eventService,
+		Venues:           eventService,
+		Push:             app.NewPushTokenService(pushTokens, sender),
+		Account:          app.NewAccountService(users, hasher, tokens, eventService, time.Now),
+		Hub:              hub,
+		Logger:           logger,
+		AuthAttemptLimit: cfg.AuthAttemptLimit,
+		TrustProxy:       cfg.TrustProxy,
 	})
 
 	return &Server{Handler: handler, Hub: hub, publisher: publisher}, nil

@@ -62,8 +62,14 @@ jobs:
           migrate down -all
           migrate up
 
+      # -race detecta acesso concorrente sem sincronização (hub, fila de push, limitador).
       - name: Testes (unitários, integração e contrato OpenAPI)
-        run: go test -count=1 ./...
+        run: go test -race -count=1 ./...
+
+      # Vulnerabilidades conhecidas no Go e nas dependências que o código realmente usa.
+      # @latest de propósito: versões antigas do verificador podem não entender um Go mais novo.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   e2e:
     name: Docker Compose + smoke test
@@ -71,6 +77,8 @@ jobs:
     timeout-minutes: 15
     env:
       PUSH_DRIVER: log # nunca envia push de verdade no CI
+      MAIL_DRIVER: log # nem email
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
     steps:
       - uses: actions/checkout@v4
 

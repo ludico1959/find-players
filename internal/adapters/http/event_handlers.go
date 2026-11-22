@@ -13,7 +13,7 @@ type eventRequest struct {
 	Category    string    `json:"category"`
 	Gender      string    `json:"gender"`
 	MaxPlayers  int       `json:"max_players"`
-	Location    string    `json:"location"`
+	VenueID     string    `json:"venue_id"`
 	Description *string   `json:"description"`
 }
 
@@ -29,9 +29,21 @@ func (r eventRequest) toInput() domain.EventInput {
 		Category:    domain.Category(r.Category),
 		Gender:      domain.EventGender(r.Gender),
 		MaxPlayers:  r.MaxPlayers,
-		Location:    r.Location,
+		VenueID:     r.VenueID,
 		Description: r.Description,
 	}
+}
+
+type venueResponse struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Address      string `json:"address"`
+	Neighborhood string `json:"neighborhood"`
+	City         string `json:"city"`
+}
+
+func toVenueResponse(v domain.Venue) venueResponse {
+	return venueResponse{ID: v.ID, Name: v.Name, Address: v.Address, Neighborhood: v.Neighborhood, City: v.City}
 }
 
 type creatorResponse struct {
@@ -52,7 +64,7 @@ type eventResponse struct {
 	SpotsLeft         int      `json:"spots_left"`
 	// Só no misto: vagas restantes por gênero.
 	SpotsLeftByGender map[string]int `json:"spots_left_by_gender,omitempty"`
-	Location          string         `json:"location"`
+	Venue             venueResponse  `json:"venue"`
 	Description       *string        `json:"description"`
 	Status            string         `json:"status"`
 	CancelReason      *string        `json:"cancel_reason"`
@@ -74,7 +86,7 @@ func toEventResponse(e domain.Event) eventResponse {
 		MaxPlayers:      e.MaxPlayers,
 		RegisteredCount: e.Registered(),
 		SpotsLeft:       e.SpotsLeft(),
-		Location:        e.Location,
+		Venue:           toVenueResponse(e.Venue),
 		Description:     e.Description,
 		Status:          string(e.Status),
 		CancelReason:    e.CancelReason,
@@ -140,13 +152,25 @@ func (h eventHandlers) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	q := r.URL.Query()
+	switch q.Get("eligible") {
+	case "", "false":
+	case "true":
+		f.OnlyEligible = true
+	default:
+		writeErrorBody(w, http.StatusBadRequest, "invalid_query", "parâmetros inválidos",
+			map[string]string{"eligible": "use true ou false"})
+		return
+	}
+	f.Query = q.Get("q")
+	f.VenueID = q.Get("venue_id")
 	f.ViewerID = userIDFrom(r.Context())
-	events, err := h.events.List(r.Context(), f)
+	page, err := h.events.List(r.Context(), f)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"events": toEventResponses(events)})
+	writeJSON(w, http.StatusOK, map[string]any{"events": toEventResponses(page.Events), "truncated": page.Truncated})
 }
 
 func (h eventHandlers) myEvents(w http.ResponseWriter, r *http.Request) {
