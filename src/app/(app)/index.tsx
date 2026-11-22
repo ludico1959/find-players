@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,6 +8,7 @@ import {
   SectionList,
   StyleSheet,
   Switch,
+  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -112,11 +113,24 @@ export default function GamesScreen() {
 
   const header = (
     <View style={styles.header}>
-      <View>
-        <ThemedText type="subtitle">Jogos</ThemedText>
-        <ThemedText themeColor="textSecondary">
-          Olá, {firstName}! Encontre um jogo com vaga.
-        </ThemedText>
+      <View style={styles.titleRow}>
+        <View style={styles.flex}>
+          <ThemedText type="subtitle">Jogos</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            Olá, {firstName}! Encontre um jogo com vaga.
+          </ThemedText>
+        </View>
+        <Link href="/novo-jogo" asChild>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.create,
+              { backgroundColor: theme.accent },
+              pressed && styles.pressed,
+            ]}>
+            <Text style={[styles.createText, { color: theme.onAccent }]}>+ Criar jogo</Text>
+          </Pressable>
+        </Link>
       </View>
 
       <TextInput
@@ -143,7 +157,7 @@ export default function GamesScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: showFilters }}
+          aria-expanded={showFilters}
           onPress={() => setShowFilters((s) => !s)}
           hitSlop={8}>
           <ThemedText type="linkPrimary">
@@ -283,6 +297,16 @@ const styles = StyleSheet.create({
     paddingBottom: BottomTabInset + Spacing.four,
   },
   header: { gap: Spacing.three, marginBottom: Spacing.two },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  create: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  createText: { fontSize: 15, fontWeight: 800 },
+  pressed: { opacity: 0.8 },
   search: {
     minHeight: 44,
     borderWidth: 1.5,

@@ -16,6 +16,7 @@ import {
   joinWaitlist,
   leaveEvent,
   leaveWaitlist,
+  cancelEvent,
   removePlayer,
   type EventDetails,
 } from '@/api/events';
@@ -24,6 +25,7 @@ import { useSession } from '@/auth/session';
 import { describeError, FormError } from '@/components/form-screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/text-field';
 import { genderLabel } from '@/constants/labels';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -164,6 +166,9 @@ export default function EventScreen() {
         {/* O que o usuário pode fazer */}
         <FormError message={actionError} />
         <Actions event={event} user={user} busy={busy} run={run} />
+        {isOrganizer && event.status === 'open' && start > new Date() && (
+          <OrganizerActions event={event} busy={busy} run={run} />
+        )}
 
         {/* Inscritos */}
         <Section title={`Inscritos (${event.registered_count} de ${event.max_players})`}>
@@ -323,6 +328,63 @@ function Info({ label, value }: { label: string; value: string }) {
         {label}
       </ThemedText>
       <ThemedText type="smallBold">{value}</ThemedText>
+    </View>
+  );
+}
+
+// Organizador: editar o jogo ou cancelar (com motivo opcional, enviado aos inscritos).
+function OrganizerActions({
+  event,
+  busy,
+  run,
+}: {
+  event: EventDetails;
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => void;
+}) {
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
+
+  return (
+    <View style={styles.actions}>
+      <ThemedText type="smallBold">Você organiza este jogo</ThemedText>
+      <Button
+        title="Editar jogo"
+        variant="outline"
+        disabled={busy}
+        onPress={() => router.push({ pathname: '/editar-jogo/[id]', params: { id: event.id } })}
+      />
+      {!cancelling ? (
+        <Button
+          title="Cancelar jogo"
+          variant="outline"
+          disabled={busy}
+          onPress={() => setCancelling(true)}
+        />
+      ) : (
+        <View style={styles.actions}>
+          <TextField
+            label="Motivo do cancelamento (opcional)"
+            value={reason}
+            onChangeText={setReason}
+            placeholder="Ex.: previsão de chuva forte"
+            maxLength={200}
+            hint="Inscritos e lista de espera recebem uma notificação."
+          />
+          <Button
+            title="Confirmar cancelamento"
+            variant="danger"
+            loading={busy}
+            onPress={() => run(() => cancelEvent(event.id, reason.trim() || null))}
+          />
+          <Button
+            title="Voltar"
+            variant="outline"
+            disabled={busy}
+            onPress={() => setCancelling(false)}
+          />
+        </View>
+      )}
     </View>
   );
 }

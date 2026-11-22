@@ -48,3 +48,13 @@ export const leaveWaitlist = (id: string) => api<void>('DELETE', `/events/${id}/
 // Só o organizador: remove um jogador (a vaga vai para a lista de espera).
 export const removePlayer = (id: string, userId: string) =>
   api<Event>('DELETE', `/events/${id}/registrations/${userId}`);
+
+export type CreateEventInput = Schemas['CreateEventRequest'];
+export type EventInput = Schemas['EventInput'];
+
+// Só o organizador: criar, editar e cancelar.
+export const createEvent = (input: CreateEventInput) => api<Event>('POST', '/events', input);
+export const updateEvent = (id: string, input: EventInput) =>
+  api<Event>('PUT', `/events/${id}`, input);
+export const cancelEvent = (id: string, reason: string | null) =>
+  api<void>('DELETE', `/events/${id}`, { reason });

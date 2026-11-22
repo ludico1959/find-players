@@ -27,3 +27,11 @@ export function spotsFor(event: Event, user: User): number {
   }
   return event.spots_left;
 }
+
+const CATEGORIES = ['A', 'B', 'C', 'D', 'E'] as const;
+
+/** Categorias aceitas num jogo: a dele, uma acima e uma abaixo (regra da API). */
+export function allowedCategories(category: Schemas['Category']) {
+  const i = CATEGORIES.indexOf(category);
+  return CATEGORIES.slice(Math.max(0, i - 1), i + 2);
+}

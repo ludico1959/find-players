@@ -18,6 +18,15 @@ const navigationTheme = {
   },
 };
 
+// Telas abertas por cima das abas, com cabeçalho e botão de voltar.
+const withHeader = {
+  headerShown: true,
+  headerBackTitle: 'Voltar',
+  headerTintColor: Colors.light.primary,
+  headerStyle: { backgroundColor: Colors.light.background },
+  headerShadowVisible: false,
+};
+
 export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
@@ -40,17 +49,9 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="(app)" />
-        <Stack.Screen
-          name="evento/[id]"
-          options={{
-            headerShown: true,
-            title: 'Detalhes do jogo',
-            headerBackTitle: 'Voltar',
-            headerTintColor: Colors.light.primary,
-            headerStyle: { backgroundColor: Colors.light.background },
-            headerShadowVisible: false,
-          }}
-        />
+        <Stack.Screen name="evento/[id]" options={{ ...withHeader, title: 'Detalhes do jogo' }} />
+        <Stack.Screen name="novo-jogo" options={{ ...withHeader, title: 'Criar jogo' }} />
+        <Stack.Screen name="editar-jogo/[id]" options={{ ...withHeader, title: 'Editar jogo' }} />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" />
