@@ -133,6 +133,8 @@ func validateName(v *validator, name string) {
 		v.add("name", "obrigatório")
 	case n > NameMaxLength:
 		v.add("name", "deve ter no máximo 100 caracteres")
+	case HasControlChars(name, false):
+		v.add("name", invalidTextMsg)
 	}
 }
 

@@ -242,6 +242,16 @@ echo "== Logout"
 req DELETE /me/push-tokens "$ANA" "{\"token\":\"ExponentPushToken[smoke-ana-$R]\"}"
 check "remover token" 204
 
+echo "== Caracteres de controle (regressão: o nulo virava erro 500)"
+req POST /auth/login "" '{"email":"ana\u0000@x.com","password":"senhaforte1"}'
+check "login com nulo no email" 401 .error.code invalid_credentials
+req PATCH /me "$ANA" '{"name":"Ana\u0000"}'
+check "nome com nulo" 422 .error.fields.name "contém caracteres inválidos"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"A\\u0000\",\"description\":\"b\\u0000\"}"
+check "local e descrição com nulo" 422 '.error.fields | keys | join(",")' "description,location"
+req PUT /me/push-tokens "$ANA" '{"token":"ExponentPushToken[a\u0000]"}'
+check "token de push com nulo" 422 .error.code validation_error
+
 echo
 echo "Resultado: $PASS ok, $FAIL falha(s)"
 ((FAIL == 0))
