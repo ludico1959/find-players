@@ -168,13 +168,24 @@ func TestWS_HubCloseDisconnectsClients(t *testing.T) {
 		t.Fatalf("esperava 1 conexão, há %d", hub.Count())
 	}
 
-	hub.Close()
+	// Como no desligamento real: o hub fecha enquanto o app está lendo. O hub espera o app
+	// confirmar o fechamento (handshake), então Close roda em paralelo à leitura.
+	closed := make(chan struct{})
+	go func() {
+		hub.Close()
+		close(closed)
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, _, err := c.Read(ctx)
 	var ce websocket.CloseError
 	if !errors.As(err, &ce) || ce.Code != websocket.StatusGoingAway {
 		t.Fatalf("esperava fechamento GoingAway, veio %v", err)
+	}
+	select {
+	case <-closed:
+	case <-ctx.Done():
+		t.Fatal("hub.Close não terminou após o app confirmar o fechamento")
 	}
 
 	// Conexões novas após o fechamento são recusadas.
