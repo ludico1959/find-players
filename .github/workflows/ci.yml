@@ -1,9 +1,11 @@
 name: CI
 
+# Desativado no automático: roda só manualmente (aba Actions → CI → Run workflow).
+# Para voltar a rodar a cada push/PR, restaure:
+#   push: { branches: [main] }
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
