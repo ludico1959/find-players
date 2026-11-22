@@ -197,10 +197,17 @@ func (in *EventInput) Validate(now time.Time) error {
 		v.add("location", "obrigatório")
 	case n > LocationMaxLength:
 		v.add("location", "deve ter no máximo 200 caracteres")
+	case HasControlChars(in.Location, false):
+		v.add("location", invalidTextMsg)
 	}
 
-	if in.Description != nil && utf8.RuneCountInString(*in.Description) > DescriptionMaxLength {
-		v.add("description", "deve ter no máximo 1000 caracteres")
+	if in.Description != nil {
+		switch {
+		case utf8.RuneCountInString(*in.Description) > DescriptionMaxLength:
+			v.add("description", "deve ter no máximo 1000 caracteres")
+		case HasControlChars(*in.Description, true):
+			v.add("description", invalidTextMsg)
+		}
 	}
 
 	return v.err()

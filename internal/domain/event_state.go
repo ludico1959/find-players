@@ -189,6 +189,8 @@ func (s *EventState) Cancel(actorID string, reason *string, now time.Time) (Muta
 			reason = nil
 		case utf8.RuneCountInString(r) > CancelReasonMaxLength:
 			return Mutation{}, &ValidationError{Fields: map[string]string{"reason": "deve ter no máximo 200 caracteres"}}
+		case HasControlChars(r, true):
+			return Mutation{}, &ValidationError{Fields: map[string]string{"reason": invalidTextMsg}}
 		default:
 			reason = &r
 		}

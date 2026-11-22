@@ -8,7 +8,7 @@ import (
 func TestValidExpoToken(t *testing.T) {
 	valid := []string{"ExponentPushToken[abc123]", "ExpoPushToken[xyz]"}
 	invalid := []string{"", "abc", "ExponentPushToken[]", "ExponentPushToken[abc", "FakeToken[abc]",
-		"ExponentPushToken[" + strings.Repeat("a", 300) + "]"}
+		"ExponentPushToken[" + strings.Repeat("a", 300) + "]", "ExponentPushToken[ab\x00c]"}
 	for _, tok := range valid {
 		if !ValidExpoToken(tok) {
 			t.Errorf("%q deveria ser válido", tok)

@@ -19,6 +19,8 @@ import (
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// Padrão global também em JSON: chamadas a slog.* (ex.: erros 500 em respond.go) saem no mesmo formato.
+	slog.SetDefault(logger)
 	if err := run(logger); err != nil {
 		logger.Error("fatal", "error", err)
 		os.Exit(1)

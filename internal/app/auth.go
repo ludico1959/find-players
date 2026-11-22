@@ -57,7 +57,14 @@ func (s *AuthService) Register(ctx context.Context, in domain.NewUserInput) (por
 }
 
 func (s *AuthService) Login(ctx context.Context, email, password string) (ports.AuthResult, error) {
-	u, err := s.users.FindByEmail(ctx, domain.NormalizeEmail(email))
+	email = domain.NormalizeEmail(email)
+	var u domain.User
+	var err error
+	if domain.HasControlChars(email, false) {
+		err = domain.ErrNotFound // nenhum email cadastrado tem esses caracteres
+	} else {
+		u, err = s.users.FindByEmail(ctx, email)
+	}
 	if errors.Is(err, domain.ErrNotFound) {
 		_ = s.hasher.Compare(s.dummyHash, password)
 		return ports.AuthResult{}, domain.ErrInvalidCredentials

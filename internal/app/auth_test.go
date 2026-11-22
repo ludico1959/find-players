@@ -226,3 +226,29 @@ func TestAuthenticate(t *testing.T) {
 		t.Errorf("conta excluída: esperava ErrUnauthorized, veio %v", err)
 	}
 }
+
+// noLookupRepo falha o teste se o email chegar ao repositório.
+type noLookupRepo struct {
+	*fakeUserRepo
+	t *testing.T
+}
+
+func (r noLookupRepo) FindByEmail(ctx context.Context, email string) (domain.User, error) {
+	r.t.Errorf("email com caractere de controle não deveria ir ao banco: %q", email)
+	return r.fakeUserRepo.FindByEmail(ctx, email)
+}
+
+// Regressão: email com caractere nulo no login chegava ao PostgreSQL e virava erro 500.
+func TestLogin_ControlCharsInEmail_InvalidCredentialsWithoutLookup(t *testing.T) {
+	hasher := &fakeHasher{}
+	svc, err := NewAuthService(noLookupRepo{newFakeUserRepo(), t}, hasher, fakeTokens{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Login(context.Background(), "ana\x00@example.com", "senhaforte"); !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("esperava ErrInvalidCredentials, veio %v", err)
+	}
+	if hasher.compareCalls != 1 {
+		t.Errorf("deveria comparar com o hash fictício (mesmo tempo de resposta); chamadas: %d", hasher.compareCalls)
+	}
+}

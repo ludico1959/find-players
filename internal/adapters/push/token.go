@@ -1,13 +1,17 @@
 package push
 
-import "strings"
+import (
+	"strings"
+
+	"find-players/internal/domain"
+)
 
 const tokenMaxLength = 255
 
 // ValidExpoToken valida o formato do token gerado pelo Expo no aparelho,
 // ex.: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx].
 func ValidExpoToken(t string) bool {
-	if len(t) > tokenMaxLength || !strings.HasSuffix(t, "]") {
+	if len(t) > tokenMaxLength || !strings.HasSuffix(t, "]") || domain.HasControlChars(t, false) {
 		return false
 	}
 	for _, prefix := range []string{"ExponentPushToken[", "ExpoPushToken["} {
