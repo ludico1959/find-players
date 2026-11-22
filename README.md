@@ -15,7 +15,7 @@ API em Go para organização de partidas de beach tennis. Arquitetura Ports and 
 | [Git](https://git-scm.com/) | clonar o repositório | sim |
 | [Docker](https://docs.docker.com/get-docker/) com Docker Compose v2 (`docker compose version`) | rodar banco, migrações e API | sim |
 | `curl` e [`jq`](https://jqlang.org/) | testar pelo terminal e rodar o `scripts/smoke.sh` | recomendado |
-| [Go 1.27+](https://go.dev/dl/) | rodar os testes automatizados e o `cmd/wscat` | só para os testes |
+| [Go 1.27.4+](https://go.dev/dl/) | rodar os testes automatizados e o `cmd/wscat` | só para os testes |
 
 Não é preciso instalar o PostgreSQL nem o Go para só rodar a API: tudo sobe em containers.
 
