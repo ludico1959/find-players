@@ -24,7 +24,7 @@ Detalhes em [ROADMAP.md](ROADMAP.md) e [ARQUITETURA.md](ARQUITETURA.md).
   - [x] Detalhes do jogo: entrar, sair (até 2h antes), lista de espera, inscritos; organizador remove jogador
   - [x] Criar e editar jogo (local escolhido da lista, enviado em `venue_id`); organizador cancela com motivo
   - [x] Meus jogos e perfil (editar, trocar senha, excluir conta)
-  - [ ] Recuperar senha (código aparece em `docker compose logs api`)
+  - [x] Recuperar senha (código aparece em `docker compose logs api`)
   - [ ] Atualização em tempo real (`ws://.../ws?token=...`)
   - [ ] Notificações push (exige *development build* do Expo e `PUSH_DRIVER=expo`)
 - [ ] Testar o fluxo completo no emulador/celular
