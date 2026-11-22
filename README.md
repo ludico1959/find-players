@@ -30,7 +30,7 @@ no emulador Android. Para um celular de verdade, crie `.env.local` com
 O app mantém uma conexão WebSocket com a API (`/ws`) enquanto o usuário está logado:
 
 - **Telas sempre atualizadas:** calendário, "Meus jogos" e detalhes do jogo recarregam sozinhos
-  quando algo muda (indicador "ao vivo" no calendário). Se a conexão cair, o app reconecta e
+  quando algo muda (indicador "online"/"offline" no calendário). Se a conexão cair, o app reconecta e
   recarrega as telas.
 - **Avisos dentro do app** (no lugar das notificações push): uma faixa no topo de qualquer tela
   quando algo envolve o usuário — abriu vaga para quem estava na espera, jogo cancelado ou

@@ -122,14 +122,24 @@ export default function GamesScreen() {
         <View style={styles.flex}>
           <View style={styles.titleLine}>
             <ThemedText type="subtitle">Jogos</ThemedText>
-            {connected && (
-              <View style={styles.live} accessibilityLabel="Atualização em tempo real ativa">
-                <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
-                <ThemedText type="small" themeColor="success">
-                  ao vivo
-                </ThemedText>
-              </View>
-            )}
+            {/* Conexão em tempo real: online (verde) ou offline (vermelho, tentando reconectar). */}
+            <View
+              style={styles.live}
+              accessibilityLabel={
+                connected
+                  ? 'Atualização em tempo real ativa'
+                  : 'Sem atualização em tempo real; tentando reconectar'
+              }>
+              <View
+                style={[
+                  styles.liveDot,
+                  { backgroundColor: connected ? theme.success : theme.danger },
+                ]}
+              />
+              <ThemedText type="small" themeColor={connected ? 'success' : 'danger'}>
+                {connected ? 'online' : 'offline'}
+              </ThemedText>
+            </View>
           </View>
           <ThemedText themeColor="textSecondary">
             Olá, {firstName}! Encontre um jogo com vaga.
