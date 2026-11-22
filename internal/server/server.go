@@ -55,7 +55,7 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 
 	// Mudanças de eventos são processadas em segundo plano por dois consumidores:
 	// notificações push e o hub WebSocket (tempo real).
-	hub := httpadapter.NewHub(authService, logger)
+	hub := httpadapter.NewHub(authService, logger, cfg.CORSAllowedOrigins...)
 	publisher := dispatch.NewAsyncPublisher(logger, 1024,
 		app.NewPushNotifier(pushTokens, events, sender, cfg.Location),
 		hub,
@@ -68,14 +68,15 @@ func New(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*Server, e
 		Auth: authService,
 		PasswordReset: app.NewPasswordResetService(users, postgres.NewPasswordResetRepository(pool),
 			mailer, hasher, tokens, time.Now),
-		Events:           eventService,
-		Venues:           eventService,
-		Push:             app.NewPushTokenService(pushTokens, sender),
-		Account:          app.NewAccountService(users, hasher, tokens, eventService, time.Now),
-		Hub:              hub,
-		Logger:           logger,
-		AuthAttemptLimit: cfg.AuthAttemptLimit,
-		TrustProxy:       cfg.TrustProxy,
+		Events:             eventService,
+		Venues:             eventService,
+		Push:               app.NewPushTokenService(pushTokens, sender),
+		Account:            app.NewAccountService(users, hasher, tokens, eventService, time.Now),
+		Hub:                hub,
+		Logger:             logger,
+		AuthAttemptLimit:   cfg.AuthAttemptLimit,
+		TrustProxy:         cfg.TrustProxy,
+		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 	})
 
 	return &Server{Handler: handler, Hub: hub, publisher: publisher}, nil

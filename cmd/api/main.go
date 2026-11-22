@@ -48,7 +48,8 @@ func run(logger *slog.Logger) error {
 	}
 	defer app.Close() // roda depois do Shutdown do servidor: processa as mudanças pendentes
 	logger.Info("configuração", "push_driver", cfg.PushDriver, "mail_driver", cfg.MailDriver,
-		"auth_attempt_limit", cfg.AuthAttemptLimit, "trust_proxy", cfg.TrustProxy)
+		"auth_attempt_limit", cfg.AuthAttemptLimit, "trust_proxy", cfg.TrustProxy,
+		"cors_allowed_origins", cfg.CORSAllowedOrigins)
 
 	// Prazos contra clientes lentos ou conexões esquecidas abertas (o WebSocket remove os
 	// seus no upgrade). WriteTimeout cobre o tempo total da resposta, incluindo o envio

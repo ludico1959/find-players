@@ -33,6 +33,8 @@ type Deps struct {
 	// IP a cada 15 minutos. 0 desativa. TrustProxy: ler o IP de X-Forwarded-For.
 	AuthAttemptLimit int
 	TrustProxy       bool
+	// CORSAllowedOrigins: origens de navegador liberadas (ex.: http://localhost:8081 do Expo Web).
+	CORSAllowedOrigins []string
 }
 
 // route é uma rota da API. A tabela abaixo é a fonte única das rotas: o teste
@@ -110,7 +112,7 @@ func NewRouter(d Deps) http.Handler {
 		}
 		mux.Handle(rt.pattern, handler)
 	}
-	return logRequests(d.Logger, mux)
+	return logRequests(d.Logger, cors(d.CORSAllowedOrigins, mux))
 }
 
 func healthHandler(db Pinger) http.HandlerFunc {

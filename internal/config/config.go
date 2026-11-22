@@ -3,8 +3,10 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -36,6 +38,8 @@ type Config struct {
 	AuthAttemptLimit int
 	// TrustProxy: a API está atrás de um proxy reverso; o IP do cliente vem de X-Forwarded-For.
 	TrustProxy bool
+	// CORSAllowedOrigins: origens de navegador liberadas (CORS e WebSocket), ex.: Expo Web.
+	CORSAllowedOrigins []string
 }
 
 func Load() (Config, error) {
@@ -94,7 +98,30 @@ func Load() (Config, error) {
 	if cfg.TrustProxy, err = strconv.ParseBool(getEnv("TRUST_PROXY", "false")); err != nil {
 		return Config{}, fmt.Errorf("TRUST_PROXY deve ser true ou false")
 	}
+	if cfg.CORSAllowedOrigins, err = parseOrigins(os.Getenv("CORS_ALLOWED_ORIGINS")); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// parseOrigins lê uma lista separada por vírgulas, como "http://localhost:8081,https://app.exemplo.com".
+// Cada item deve ser só esquema + host (+ porta), exatamente como o navegador envia no Origin.
+// "*" não é aceito: liberar qualquer site não é necessário para o app.
+func parseOrigins(raw string) ([]string, error) {
+	var out []string
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		u, err := url.Parse(item)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+			u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || strings.ContainsAny(item, "*?[") {
+			return nil, fmt.Errorf("CORS_ALLOWED_ORIGINS: %q inválida; use esquema e host, ex.: http://localhost:8081", item)
+		}
+		out = append(out, strings.ToLower(u.Scheme+"://"+u.Host))
+	}
+	return out, nil
 }
 
 func getEnv(key, fallback string) string {

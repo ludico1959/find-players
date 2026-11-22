@@ -161,6 +161,7 @@ Definidas no `.env` (modelo em `.env.example`) e repassadas à API pelo `docker-
 | `SMTP_FROM` | — | remetente, ex.: `Find Players <nao-responda@seudominio.com>` |
 | `AUTH_ATTEMPT_LIMIT` | `20` | tentativas **que falharam** (login, código de recuperação) por IP a cada 15 min; `0` desativa |
 | `TRUST_PROXY` | `false` | `true` só atrás de um proxy reverso (Caddy, Nginx): o IP do cliente vem de `X-Forwarded-For` |
+| `CORS_ALLOWED_ORIGINS` | vazio (desativado) | origens de navegador liberadas, separadas por vírgula, ex.: `http://localhost:8081` para testar o app com Expo Web. O app no celular/emulador não precisa |
 | `APP_TIMEZONE` | `America/Sao_Paulo` | fuso das datas nas notificações e emails |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `findplayers` | credenciais do banco |
 | `API_PORT`, `POSTGRES_PORT` | `8080`, `5432` | portas expostas no computador |
