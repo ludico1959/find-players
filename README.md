@@ -27,9 +27,14 @@ Não é preciso instalar o PostgreSQL nem o Go para só rodar a API: tudo sobe e
 ```bash
 git clone https://github.com/ludico1959/find-players.git
 cd find-players
-cp .env.example .env               # opcional: os valores padrão já funcionam
+cp .env.example .env               # configuração local (o .env não vai para o Git)
+# Gera o segredo dos tokens (obrigatório; sem ele a API não sobe):
+sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 32)/" .env
 docker compose up -d --build       # Postgres + migrações + API
 ```
+
+(No macOS, use `sed -i ''` no lugar de `sed -i`; ou abra o `.env` e cole o resultado de
+`openssl rand -hex 32` depois de `JWT_SECRET=`.)
 
 A primeira execução baixa as imagens e compila a API (alguns minutos). Para confirmar:
 
@@ -38,9 +43,10 @@ curl localhost:8080/health
 # {"database":"up","status":"ok"}
 ```
 
-> Sem um `.env`, a API usa um `JWT_SECRET` de desenvolvimento e `PUSH_DRIVER=expo`.
-> Para testar sem enviar notificações de verdade, suba com `PUSH_DRIVER=log docker compose up -d --build`
-> e veja as notificações em `docker compose logs -f api`.
+> O `.env.example` vem com `MAIL_DRIVER=log`: os emails de recuperação de senha **não são enviados**,
+> aparecem em `docker compose logs -f api` (com o código). Com `PUSH_DRIVER=expo` as notificações são
+> enviadas de verdade; para só vê-las no log, troque para `PUSH_DRIVER=log` no `.env`.
+> Para produção, veja [Variáveis de ambiente](#variáveis-de-ambiente).
 
 ### 3. Explorar a API
 
@@ -56,9 +62,12 @@ TOKEN=$(curl -s localhost:8080/auth/register -H 'Content-Type: application/json'
   -d '{"name":"Ana","email":"ana@example.com","password":"senhaforte","gender":"feminino","category":"C"}' \
   | jq -r .token)
 
+# Locais onde é possível marcar jogos (o evento usa o "id" de um deles)
+curl -s localhost:8080/venues -H "Authorization: Bearer $TOKEN" | jq '.venues[] | {id, name}'
+
 # Cria um evento daqui a 3 dias, já inscrevendo a criadora
 curl -s localhost:8080/events -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"starts_at\":\"$(date -u -d '+3 days' +%Y-%m-%dT19:00:00Z)\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"Arena\",\"join\":true}" | jq
+  -d "{\"starts_at\":\"$(date -u -d '+3 days' +%Y-%m-%dT19:00:00Z)\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"join\":true}" | jq
 
 # Calendário (próximos 31 dias)
 curl -s localhost:8080/events -H "Authorization: Bearer $TOKEN" | jq '.events[] | {id, starts_at, spots_left}'
@@ -80,7 +89,7 @@ Com a stack no ar (passo 2):
 
 ```bash
 # Regressão de ponta a ponta: percorre todas as rotas (requer curl e jq)
-scripts/smoke.sh                   # → "Resultado: 76 ok, 0 falha(s)"
+scripts/smoke.sh                   # → "Resultado: 100 ok, 0 falha(s)"
 
 # Testes unitários (não precisam de banco)
 go test ./...
@@ -101,6 +110,26 @@ docker compose down                # para os containers (mantém os dados)
 docker compose down -v             # para e apaga o banco
 ```
 
+### Locais pré-cadastrados
+
+O evento não aceita endereço em texto livre: o organizador escolhe um local da lista
+(`GET /venues`), o que garante que o jogo acontece num lugar conhecido. A lista vem com
+**locais de exemplo** (nomes terminados em "(exemplo)", ids `exemplo-...`), só para desenvolvimento.
+
+Para cadastrar os locais reais, crie uma migração nova (ex.: `migrations/000008_locais_reais.up.sql`):
+
+```sql
+INSERT INTO venues (id, name, address, neighborhood, city) VALUES
+  ('arena-do-joao', 'Arena do João', 'Rua das Flores, 123', 'Centro', 'Porto Alegre');
+-- remove os exemplos da lista (eventos existentes continuam funcionando)
+UPDATE venues SET active = false WHERE id LIKE 'exemplo-%';
+```
+
+e o `.down.sql` correspondente (`DELETE FROM venues WHERE id = 'arena-do-joao'; UPDATE venues SET active = true WHERE id LIKE 'exemplo-%';`).
+O `id` usa letras minúsculas, números e hífens e **não deve mudar** depois de criado (o app o
+guarda). Para tirar um local da lista, desative-o (`active = false`) em vez de apagar: os eventos
+antigos continuam nele, mas nenhum evento novo pode ser marcado ali.
+
 ### Problemas comuns
 
 | Sintoma | Solução |
@@ -109,9 +138,36 @@ docker compose down -v             # para e apaga o banco
 | `permission denied` ao usar o Docker | veja a nota sobre o grupo `docker` no passo 1 |
 | O app no celular não acessa `localhost:8080` | no aparelho, `localhost` é o próprio celular: use o IP do computador na rede (ex.: `http://192.168.0.10:8080`); no emulador Android, `http://10.0.2.2:8080` |
 | `/docs` abre em branco | o Swagger UI é carregado da CDN jsDelivr: precisa de internet no navegador |
+| `required variable JWT_SECRET is missing a value` | falta o `.env` ou o `JWT_SECRET` nele: veja o passo 2 |
+| API não sobe: `SMTP_HOST e SMTP_FROM são obrigatórios` | defina `MAIL_DRIVER=log` no `.env` (desenvolvimento) ou os dados do servidor SMTP |
+| `429 too_many_attempts` no login | muitas senhas erradas a partir do mesmo IP (padrão: 20 a cada 15 min). Espere, reinicie a API (`docker compose restart api`) ou use `AUTH_ATTEMPT_LIMIT=0` em desenvolvimento |
 
 O `Makefile` tem atalhos para os mesmos comandos (`make up`, `make down`, `make logs`, `make test`,
 `make test-integration`, `make run-local`), caso o `make` esteja instalado.
+
+## Variáveis de ambiente
+
+Definidas no `.env` (modelo em `.env.example`) e repassadas à API pelo `docker-compose.yml`.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `JWT_SECRET` | — (**obrigatória**) | segredo que assina os tokens; mínimo 32 caracteres (`openssl rand -hex 32`). Quem o conhece consegue se passar por qualquer usuário |
+| `JWT_TTL` | `168h` | validade do token (7 dias) |
+| `PUSH_DRIVER` | `expo` | `expo` envia notificações; `log` só registra no log |
+| `EXPO_ACCESS_TOKEN` | vazio | só se o projeto Expo exigir ("enhanced push security") |
+| `MAIL_DRIVER` | `smtp` | `smtp` envia emails; `log` só registra no log (o `.env.example` usa `log`) |
+| `SMTP_HOST`, `SMTP_PORT` | —, `587` | servidor de email; porta `587` usa STARTTLS e `465` usa TLS direto |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | vazio | credenciais do servidor (a senha só é enviada com TLS) |
+| `SMTP_FROM` | — | remetente, ex.: `Find Players <nao-responda@seudominio.com>` |
+| `AUTH_ATTEMPT_LIMIT` | `20` | tentativas **que falharam** (login, código de recuperação) por IP a cada 15 min; `0` desativa |
+| `TRUST_PROXY` | `false` | `true` só atrás de um proxy reverso (Caddy, Nginx): o IP do cliente vem de `X-Forwarded-For` |
+| `APP_TIMEZONE` | `America/Sao_Paulo` | fuso das datas nas notificações e emails |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `findplayers` | credenciais do banco |
+| `API_PORT`, `POSTGRES_PORT` | `8080`, `5432` | portas expostas no computador |
+
+**Email em produção:** qualquer provedor SMTP serve (ex.: Brevo e Resend têm plano gratuito; Gmail
+funciona com "senha de app"). O domínio do `SMTP_FROM` deve estar verificado no provedor (SPF/DKIM),
+senão os emails tendem a cair no spam.
 
 ## Estrutura
 
@@ -129,6 +185,7 @@ internal/
     http/             handlers, rotas, middlewares, WebSocket, Swagger UI
     postgres/         implementação dos repositórios
     push/             envio de notificações (Expo ou log)
+    mail/             envio de email (SMTP ou log)
     security/         bcrypt e JWT
     dispatch/         processamento assíncrono das mudanças (push e WebSocket)
 migrations/           migrações SQL (golang-migrate)
@@ -143,6 +200,7 @@ docs/ROADMAP.md       fases, regras de negócio e decisões
 
   http (REST, Swagger) ─┐                                    ┌─▶ postgres  (repositórios)
                         ├─▶ ports/usecases.go                ├─▶ push      (Expo ou log)
+                        │                                    ├─▶ mail      (SMTP ou log)
   http/Hub (WebSocket) ─┘        ▲ implementa                ├─▶ security  (bcrypt, JWT)
                                  │                           └─▶ dispatch  (mudanças async → push, Hub)
                                app ──▶ ports/ports.go ◀── implementam ──┘
@@ -169,12 +227,15 @@ docs/ROADMAP.md       fases, regras de negócio e decisões
 | GET | `/openapi.yaml` | — | especificação OpenAPI |
 | POST | `/auth/register` | — | cadastro (`name`, `email`, `password`, `gender`, `category`) → `{token, user}` |
 | POST | `/auth/login` | — | login (`email`, `password`) → `{token, user}` |
+| POST | `/auth/password/forgot` | — | esqueci a senha (`email`): envia código de 6 dígitos por email |
+| POST | `/auth/password/reset` | — | redefine (`email`, `code`, `new_password`) → `{token, user}` |
 | GET | `/me` | Bearer | dados do usuário autenticado |
 | PATCH | `/me` | Bearer | edita nome, gênero, categoria |
-| PUT | `/me/password` | Bearer | troca a senha |
+| PUT | `/me/password` | Bearer | troca a senha → `{token}` novo (os outros aparelhos saem da conta) |
 | DELETE | `/me` | Bearer | exclui a conta (anonimização) |
-| GET | `/events` | Bearer | calendário (`from`, `to`, `category`, `gender`) |
-| POST | `/events` | Bearer | cria evento (`join: true` inscreve o criador) |
+| GET | `/venues` | Bearer | locais pré-cadastrados (lista fechada) onde é possível marcar jogos |
+| GET | `/events` | Bearer | calendário (`from`, `to`, `category`, `gender`, `venue_id`, `eligible=true`, `q=` busca no local/descrição) |
+| POST | `/events` | Bearer | cria evento no local `venue_id` (`join: true` inscreve o criador) |
 | GET | `/events/{id}` | Bearer | detalhes + inscritos |
 | PUT | `/events/{id}` | Bearer | edita (só criador) |
 | DELETE | `/events/{id}` | Bearer | cancela (só criador; corpo opcional `{reason}`) |

@@ -19,13 +19,20 @@ type Pinger interface {
 }
 
 type Deps struct {
-	DB      Pinger
-	Auth    ports.AuthUseCases
-	Events  ports.EventUseCases
-	Push    ports.PushTokenUseCases
-	Account ports.AccountUseCases
-	Hub     *Hub
-	Logger  *slog.Logger
+	DB            Pinger
+	Auth          ports.AuthUseCases
+	PasswordReset ports.PasswordResetUseCases
+	Events        ports.EventUseCases
+	Venues        ports.VenueUseCases
+	Push          ports.PushTokenUseCases
+	Account       ports.AccountUseCases
+	Hub           *Hub
+	Logger        *slog.Logger
+
+	// AuthAttemptLimit: tentativas que falharam (login, recuperação de senha) aceitas por
+	// IP a cada 15 minutos. 0 desativa. TrustProxy: ler o IP de X-Forwarded-For.
+	AuthAttemptLimit int
+	TrustProxy       bool
 }
 
 // route é uma rota da API. A tabela abaixo é a fonte única das rotas: o teste
@@ -35,13 +42,24 @@ type route struct {
 	handler      http.Handler
 	public       bool // sem autenticação
 	undocumented bool // fora da especificação OpenAPI (a própria documentação)
+	// limitedIf, se definido, ativa o limite de tentativas por IP: recebe o status da
+	// resposta e diz se a tentativa conta como falha.
+	limitedIf func(status int) bool
 }
+
+var (
+	failedLogin  = func(status int) bool { return status == http.StatusUnauthorized }
+	failedReset  = func(status int) bool { return status == http.StatusBadRequest }
+	everyAttempt = func(int) bool { return true } // pedir código: todo pedido conta (evita spam de emails)
+)
 
 func (d Deps) routes() []route {
 	auth := authHandlers{auth: d.Auth}
 	ev := eventHandlers{events: d.Events}
 	push := pushHandlers{tokens: d.Push}
 	acc := accountHandlers{accounts: d.Account}
+	pr := passwordResetHandlers{resets: d.PasswordReset}
+	vn := venueHandlers{venues: d.Venues}
 	h := func(f http.HandlerFunc) http.Handler { return f }
 
 	return []route{
@@ -50,7 +68,9 @@ func (d Deps) routes() []route {
 		{pattern: "GET /openapi.yaml", handler: h(openAPISpec), public: true, undocumented: true},
 
 		{pattern: "POST /auth/register", handler: h(auth.register), public: true},
-		{pattern: "POST /auth/login", handler: h(auth.login), public: true},
+		{pattern: "POST /auth/login", handler: h(auth.login), public: true, limitedIf: failedLogin},
+		{pattern: "POST /auth/password/forgot", handler: h(pr.forgot), public: true, limitedIf: everyAttempt},
+		{pattern: "POST /auth/password/reset", handler: h(pr.reset), public: true, limitedIf: failedReset},
 
 		{pattern: "GET /me", handler: h(auth.me)},
 		{pattern: "PATCH /me", handler: h(acc.updateProfile)},
@@ -60,6 +80,7 @@ func (d Deps) routes() []route {
 		{pattern: "PUT /me/push-tokens", handler: h(push.register)},
 		{pattern: "DELETE /me/push-tokens", handler: h(push.unregister)},
 
+		{pattern: "GET /venues", handler: h(vn.list)},
 		{pattern: "GET /events", handler: h(ev.list)},
 		{pattern: "POST /events", handler: h(ev.create)},
 		{pattern: "GET /events/{id}", handler: h(ev.get)},
@@ -78,10 +99,14 @@ func (d Deps) routes() []route {
 
 func NewRouter(d Deps) http.Handler {
 	mux := http.NewServeMux()
+	limiter := newAttemptLimiter(d.AuthAttemptLimit, d.TrustProxy, time.Now)
 	for _, rt := range d.routes() {
 		handler := rt.handler
 		if !rt.public {
 			handler = requireAuth(d.Auth, rt.handler.ServeHTTP)
+		}
+		if rt.limitedIf != nil {
+			handler = limiter.wrap(rt.pattern, rt.limitedIf, handler)
 		}
 		mux.Handle(rt.pattern, handler)
 	}

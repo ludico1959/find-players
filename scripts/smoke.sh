@@ -2,6 +2,8 @@
 # Teste de regressão de ponta a ponta da API (todas as rotas).
 # Uso: scripts/smoke.sh [BASE_URL]   (padrão: http://localhost:8080)
 # Requer: curl, jq, date (GNU). Cria usuários com emails aleatórios; não apaga dados.
+# A recuperação de senha completa lê o código no log da API (MAIL_DRIVER=log). Para outro jeito
+# de ler o log, defina SMOKE_LOGS_CMD (padrão: docker compose logs --no-log-prefix api).
 set -uo pipefail
 
 B="${1:-http://localhost:8080}"
@@ -85,10 +87,40 @@ req PUT /me/password "$ANA" '{"current_password":"errada123","new_password":"nov
 check "troca de senha: atual errada" 422 '.error.fields.current_password' "senha incorreta"
 req PUT /me/password "$ANA" '{"current_password":"senhaforte","new_password":"curta"}'
 check "troca de senha: nova curta" 422 '.error.fields.new_password | length > 0' true
+sleep 1 # o "iat" do token tem precisão de segundos: garante que o token antigo é de antes da troca
+OLD_ANA=$ANA
 req PUT /me/password "$ANA" '{"current_password":"senhaforte","new_password":"novasenha1"}'
-check "troca de senha" 204
+check "troca de senha devolve token novo" 200 '.token | length > 20' true
+ANA=$(jq -r .token <<<"$BODY")
+req GET /me "$OLD_ANA"
+check "token antigo foi revogado pela troca" 401 .error.code unauthorized
+req GET /me "$ANA"
+check "token novo vale" 200
 req POST /auth/login "" "{\"email\":\"ana-$R@smoke.test\",\"password\":\"novasenha1\"}"
 check "login com a nova senha" 200
+
+echo "== Recuperação de senha"
+req POST /auth/password/forgot "" '{"email":"ninguem-'"$R"'@smoke.test"}'
+check "email não cadastrado: mesma resposta" 204
+req POST /auth/password/forgot "" "{\"email\":\"ANA-$R@smoke.test\"}"
+check "pedir código" 204
+req POST /auth/password/reset "" "{\"email\":\"ana-$R@smoke.test\",\"code\":\"000000\",\"new_password\":\"recuperada1\"}"
+check "código errado" 400 .error.code invalid_reset_code
+req POST /auth/password/reset "" "{\"email\":\"ana-$R@smoke.test\",\"code\":\"000000\",\"new_password\":\"curta\"}"
+check "senha nova curta (validada antes do código)" 422 '.error.fields.new_password | length > 0' true
+CODE=$(bash -c "${SMOKE_LOGS_CMD:-docker compose logs --no-log-prefix api}" 2>/dev/null |
+  jq -Rr 'fromjson? | select(.to == "ana-'"$R"'@smoke.test") | .body' | grep -o 'senha é: [0-9]\{6\}' | tail -1 | grep -o '[0-9]\{6\}')
+if [[ -n "$CODE" ]]; then
+  req POST /auth/password/reset "" "{\"email\":\"ana-$R@smoke.test\",\"code\":\"$CODE\",\"new_password\":\"recuperada1\"}"
+  check "redefinir com o código do email" 200 .user.name "Ana Souza" '.token | length > 20' true
+  ANA=$(jq -r .token <<<"$BODY")
+  req POST /auth/password/reset "" "{\"email\":\"ana-$R@smoke.test\",\"code\":\"$CODE\",\"new_password\":\"outra12345\"}"
+  check "código já usado não vale de novo" 400 .error.code invalid_reset_code
+  req POST /auth/login "" "{\"email\":\"ana-$R@smoke.test\",\"password\":\"recuperada1\"}"
+  check "login com a senha redefinida" 200
+else
+  echo "  (código não encontrado no log da API: redefinição completa não testada)"
+fi
 
 echo "== Push tokens"
 req PUT /me/push-tokens "$ANA" "{\"token\":\"ExponentPushToken[smoke-ana-$R]\"}"
@@ -98,15 +130,26 @@ check "registrar token de novo (idempotente)" 204
 req PUT /me/push-tokens "$ANA" '{"token":"xyz"}'
 check "token inválido" 422 .error.fields.token "token de push inválido"
 
+echo "== Locais pré-cadastrados"
+req GET /venues "$ANA"
+check "lista de locais (só ativos, em ordem)" 200 '[.venues[].id] | index("exemplo-arena-centro") != null' true '[.venues[].name] == ([.venues[].name] | sort)' true
+req GET /venues ""
+check "lista de locais exige login" 401
+
 echo "== Eventos: criação e validação"
 WHEN=$(at '+3 days 19:00')
-req POST /events "$ANA" "{\"starts_at\":\"2020-01-01T10:00:00Z\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"location\":\"\"}"
-check "evento inválido" 422 '.error.fields | keys | join(",")' "location,max_players,starts_at"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"Arena\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"2020-01-01T10:00:00Z\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"venue_id\":\"\"}"
+check "evento inválido" 422 '.error.fields | keys | join(",")' "max_players,starts_at,venue_id"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"join\":true}"
 check "criadora C não entra em evento A" 409 .error.code category_not_allowed
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":4,\"location\":\"Arena Praia\",\"description\":\"Trazer bolas\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"exemplo-quadras-da-praca\",\"description\":\"Trazer bolas\",\"join\":true}"
 check "criar misto C com join" 201 .registered_count 1 '.allowed_categories | join(",")' "B,C,D" '.spots_left_by_gender.feminino' 1 .is_registered true
 MISTO=$(jq -r .id <<<"$BODY")
+check "evento traz os dados do local" 201 .venue.name "Quadras da Praça (exemplo)" .venue.city "Cidade Exemplo"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"arena-que-nao-existe\"}"
+check "local fora da lista" 422 .error.fields.venue_id "local não cadastrado; escolha um da lista (GET /venues)"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"Rua qualquer, 123\"}"
+check "texto livre de local não é mais aceito" 400 .error.code invalid_json
 
 echo "== Inscrições: gênero, categoria, misto"
 HUGO=$(register Hugo masculino C); PEDRO=$(register Pedro masculino D); LUCAS=$(register Lucas masculino C)
@@ -149,16 +192,16 @@ req DELETE /events/$MISTO/waitlist/me "$LUCAS"
 check "sair da fila sem estar nela" 409 .error.code not_waitlisted
 
 echo "== Edição"
-req PUT /events/$MISTO "$HUGO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"location\":\"Arena\"}"
+req PUT /events/$MISTO "$HUGO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"exemplo-arena-centro\"}"
 check "não organizador edita" 403 .error.code forbidden
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"feminino\",\"max_players\":4,\"location\":\"Arena\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"feminino\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
 check "virar feminino com homens inscritos" 422 '.error.fields.gender | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"misto\",\"max_players\":4,\"location\":\"Arena\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
 check "categoria A com inscritos C" 422 '.error.fields.category | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"location\":\"Arena\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"venue_id\":\"exemplo-arena-centro\"}"
 check "misto ímpar" 422 '.error.fields.max_players | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"location\":\"Arena Sul\"}"
-check "ampliar para 6" 200 .max_players 6 .location "Arena Sul" .spots_left 2
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"exemplo-areia-zona-sul\"}"
+check "ampliar para 6" 200 .max_players 6 .venue.id exemplo-areia-zona-sul .venue.neighborhood "Zona Sul" .spots_left 2
 
 echo "== Perfil incompatível com inscrição ativa"
 req PATCH /me "$HUGO" '{"category":"A"}'
@@ -172,6 +215,18 @@ echo "== Calendário e meus eventos"
 FROM=$(at 'today 00:00'); TO=$(at '+30 days 00:00')
 req GET "/events?from=$FROM&to=$TO&gender=misto&category=C" "$EDU"
 check "calendário com filtros" 200 "[.events[].id] | index(\"$MISTO\") != null" true
+req GET "/events?from=$FROM&to=$TO&eligible=true" "$HUGO"
+check "elegíveis: Hugo (masc. C) vê o misto C" 200 "[.events[].id] | index(\"$MISTO\") != null" true .truncated false
+req GET "/events?from=$FROM&to=$TO&eligible=true" "$EDU"
+check "elegíveis: Edu (cat. E) não vê o misto C" 200 "[.events[].id] | index(\"$MISTO\") != null" false
+req GET "/events?from=$FROM&to=$TO&q=zona%20S%C3%9AL" "$EDU"
+check "busca no local sem diferenciar acento/maiúscula (\"zona SÚL\" → Areia Zona Sul)" 200 "[.events[].id] | index(\"$MISTO\") != null" true
+req GET "/events?from=$FROM&to=$TO&q=nao-existe-$R" "$EDU"
+check "busca sem resultado" 200 '.events | length' 0
+req GET "/events?from=$FROM&to=$TO&venue_id=exemplo-areia-zona-sul" "$EDU"
+check "filtro por local" 200 "[.events[].id] | index(\"$MISTO\") != null" true "[.events[].venue.id] | unique | join(\",\")" exemplo-areia-zona-sul
+req GET "/events?eligible=sim" "$EDU"
+check "eligible inválido" 400 .error.fields.eligible "use true ou false"
 req GET "/events?from=amanha" "$EDU"
 check "data inválida" 400 .error.code invalid_query
 req GET "/events?from=$FROM&to=$(at '+200 days')" "$EDU"
@@ -187,7 +242,7 @@ check "Maria desiste (>2h antes)" 204
 req DELETE /events/$MISTO/registrations/me "$MARIA"
 check "desistir sem estar inscrita" 409 .error.code not_registered
 SOON=$(at '+90 minutes')
-req POST /events "$ANA" "{\"starts_at\":\"$SOON\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"Arena\"}"
+req POST /events "$ANA" "{\"starts_at\":\"$SOON\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
 check "evento em 1h30" 201
 SOONID=$(jq -r .id <<<"$BODY")
 req POST /events/$SOONID/registrations "$HUGO"
@@ -215,10 +270,10 @@ check "cancelado some do calendário" 200 "[.events[].id] | index(\"$MISTO\")" n
 
 echo "== Exclusão de conta"
 CAIO=$(register Caio masculino C); DUDA=$(register Duda masculino C)
-req POST /events "$CAIO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"location\":\"Quadra 1\",\"join\":true}"
+req POST /events "$CAIO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"exemplo-clube-beira-mar\",\"join\":true}"
 CAIOEV=$(jq -r .id <<<"$BODY")
 req POST /events/$CAIOEV/registrations "$DUDA"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"location\":\"Quadra 2\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"exemplo-clube-beira-mar\",\"join\":true}"
 ANAEV=$(jq -r .id <<<"$BODY")
 req POST /events/$ANAEV/registrations "$CAIO"
 req POST /events/$ANAEV/waitlist "$DUDA"
@@ -247,8 +302,8 @@ req POST /auth/login "" '{"email":"ana\u0000@x.com","password":"senhaforte1"}'
 check "login com nulo no email" 401 .error.code invalid_credentials
 req PATCH /me "$ANA" '{"name":"Ana\u0000"}'
 check "nome com nulo" 422 .error.fields.name "contém caracteres inválidos"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"A\\u0000\",\"description\":\"b\\u0000\"}"
-check "local e descrição com nulo" 422 '.error.fields | keys | join(",")' "description,location"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"description\":\"b\\u0000\"}"
+check "descrição com nulo" 422 '.error.fields | keys | join(",")' "description"
 req PUT /me/push-tokens "$ANA" '{"token":"ExponentPushToken[a\u0000]"}'
 check "token de push com nulo" 422 .error.code validation_error
 

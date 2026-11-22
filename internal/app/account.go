@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"find-players/internal/domain"
 	"find-players/internal/ports"
@@ -12,11 +13,14 @@ import (
 type AccountService struct {
 	users  ports.UserRepository
 	hasher ports.PasswordHasher
+	tokens ports.TokenIssuer
 	events *EventService
+	now    func() time.Time
 }
 
-func NewAccountService(users ports.UserRepository, hasher ports.PasswordHasher, events *EventService) *AccountService {
-	return &AccountService{users: users, hasher: hasher, events: events}
+func NewAccountService(users ports.UserRepository, hasher ports.PasswordHasher, tokens ports.TokenIssuer,
+	events *EventService, now func() time.Time) *AccountService {
+	return &AccountService{users: users, hasher: hasher, tokens: tokens, events: events, now: now}
 }
 
 // UpdateProfile altera nome, gênero e/ou categoria. Mudanças de gênero/categoria são
@@ -67,18 +71,27 @@ func (s *AccountService) checkPassword(ctx context.Context, userID, password, fi
 	return u, nil
 }
 
-func (s *AccountService) ChangePassword(ctx context.Context, userID, current, next string) error {
+// ChangePassword troca a senha. Tokens emitidos antes deixam de valer (outros aparelhos
+// precisam entrar de novo); o token retornado é para o aparelho que fez a troca.
+func (s *AccountService) ChangePassword(ctx context.Context, userID, current, next string) (string, error) {
 	if err := domain.ValidateNewPassword(next); err != nil {
-		return err
+		return "", err
 	}
 	if _, err := s.checkPassword(ctx, userID, current, "current_password"); err != nil {
-		return err
+		return "", err
 	}
 	hash, err := s.hasher.Hash(next)
 	if err != nil {
-		return fmt.Errorf("gerar hash da senha: %w", err)
+		return "", fmt.Errorf("gerar hash da senha: %w", err)
 	}
-	return s.users.UpdatePassword(ctx, userID, hash)
+	if err := s.users.UpdatePassword(ctx, userID, hash, s.now()); err != nil {
+		return "", err
+	}
+	token, err := s.tokens.Issue(userID)
+	if err != nil {
+		return "", fmt.Errorf("emitir token: %w", err)
+	}
+	return token, nil
 }
 
 // DeleteAccount exclui a conta após confirmar a senha: cancela os eventos futuros que

@@ -30,7 +30,8 @@ type querier interface {
 // selectEvents agrega as inscrições por gênero. $1 é o ID de quem consulta (pode ser NULL).
 const selectEvents = `
 SELECT e.id, e.creator_id, c.name, e.starts_at, e.category, e.gender, e.max_players,
-       e.location, e.description, e.status, e.cancel_reason, e.created_at, e.updated_at,
+       v.id, v.name, v.address, v.neighborhood, v.city, v.active,
+       e.description, e.status, e.cancel_reason, e.created_at, e.updated_at,
        COUNT(r.user_id) FILTER (WHERE ru.gender = 'masculino'),
        COUNT(r.user_id) FILTER (WHERE ru.gender = 'feminino'),
        COALESCE(array_agg(DISTINCT ru.category) FILTER (WHERE ru.category IS NOT NULL), '{}'),
@@ -39,10 +40,11 @@ SELECT e.id, e.creator_id, c.name, e.starts_at, e.category, e.gender, e.max_play
        EXISTS (SELECT 1 FROM waitlist w WHERE w.event_id = e.id AND w.user_id = $1::uuid)
 FROM events e
 JOIN users c ON c.id = e.creator_id
+JOIN venues v ON v.id = e.venue_id
 LEFT JOIN registrations r ON r.event_id = e.id
 LEFT JOIN users ru ON ru.id = r.user_id`
 
-const groupEvents = ` GROUP BY e.id, c.name ORDER BY e.starts_at, e.id`
+const groupEvents = ` GROUP BY e.id, c.name, v.id ORDER BY e.starts_at, e.id`
 
 func nullableUUID(id string) any {
 	if id == "" {
@@ -55,7 +57,8 @@ func scanEvent(row pgx.Row) (domain.Event, error) {
 	var e domain.Event
 	var cats []string
 	err := row.Scan(&e.ID, &e.CreatorID, &e.CreatorName, &e.StartsAt, &e.Category, &e.Gender,
-		&e.MaxPlayers, &e.Location, &e.Description, &e.Status, &e.CancelReason, &e.CreatedAt, &e.UpdatedAt,
+		&e.MaxPlayers, &e.Venue.ID, &e.Venue.Name, &e.Venue.Address, &e.Venue.Neighborhood, &e.Venue.City, &e.Venue.Active,
+		&e.Description, &e.Status, &e.CancelReason, &e.CreatedAt, &e.UpdatedAt,
 		&e.MaleCount, &e.FemaleCount, &cats, &e.ViewerRegistered, &e.WaitlistCount, &e.ViewerWaitlisted)
 	for _, c := range cats {
 		e.ParticipantCategories = append(e.ParticipantCategories, domain.Category(c))
@@ -81,10 +84,10 @@ func (r *EventRepository) FindByID(ctx context.Context, id, viewerID string) (do
 func (r *EventRepository) Create(ctx context.Context, e *domain.Event, creatorJoins bool) error {
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
-			INSERT INTO events (creator_id, starts_at, category, gender, max_players, location, description, status)
+			INSERT INTO events (creator_id, starts_at, category, gender, max_players, venue_id, description, status)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			RETURNING id, created_at, updated_at`,
-			e.CreatorID, e.StartsAt, e.Category, e.Gender, e.MaxPlayers, e.Location, e.Description, e.Status,
+			e.CreatorID, e.StartsAt, e.Category, e.Gender, e.MaxPlayers, e.Venue.ID, e.Description, e.Status,
 		).Scan(&e.ID, &e.CreatedAt, &e.UpdatedAt)
 		if err != nil {
 			return fmt.Errorf("inserir evento: %w", err)
@@ -127,8 +130,27 @@ func (r *EventRepository) List(ctx context.Context, f domain.EventFilter) ([]dom
 	if f.WaitlistUserID != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM waitlist w WHERE w.event_id = e.id AND w.user_id = "+arg(f.WaitlistUserID)+")")
 	}
+	if len(f.Genders) > 0 {
+		where = append(where, "e.gender = ANY("+arg(toStrings(f.Genders))+")")
+	}
+	if len(f.Categories) > 0 {
+		where = append(where, "e.category = ANY("+arg(toStrings(f.Categories))+")")
+	}
+	if f.VenueID != "" {
+		where = append(where, "e.venue_id = "+arg(f.VenueID))
+	}
+	if f.Query != "" {
+		// O texto do usuário vira um parâmetro (nunca SQL). %, _ e \ são escapados para
+		// valerem como caracteres comuns no LIKE. Busca no local (nome, bairro, cidade) e na descrição.
+		p := "unaccent(" + arg("%"+likeEscaper.Replace(f.Query)+"%") + ")"
+		where = append(where, "(unaccent(v.name) ILIKE "+p+" OR unaccent(v.neighborhood) ILIKE "+p+
+			" OR unaccent(v.city) ILIKE "+p+" OR unaccent(coalesce(e.description, '')) ILIKE "+p+")")
+	}
 
-	query := selectEvents + " WHERE " + strings.Join(where, " AND ") + groupEvents + " LIMIT 500"
+	query := selectEvents + " WHERE " + strings.Join(where, " AND ") + groupEvents
+	if f.Limit > 0 {
+		query += " LIMIT " + arg(f.Limit)
+	}
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listar eventos: %w", err)
@@ -144,6 +166,16 @@ func (r *EventRepository) List(ctx context.Context, f domain.EventFilter) ([]dom
 		events = append(events, e)
 	}
 	return events, rows.Err()
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+
+func toStrings[T ~string](vs []T) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = string(v)
+	}
+	return out
 }
 
 func (r *EventRepository) ListParticipants(ctx context.Context, eventID string) ([]domain.Participant, error) {
@@ -239,10 +271,10 @@ func applyMutation(ctx context.Context, tx pgx.Tx, ev domain.Event, m domain.Mut
 	if m.UpdateEvent {
 		_, err := tx.Exec(ctx, `
 			UPDATE events
-			SET starts_at = $2, category = $3, gender = $4, max_players = $5, location = $6,
+			SET starts_at = $2, category = $3, gender = $4, max_players = $5, venue_id = $6,
 			    description = $7, status = $8, cancel_reason = $9, updated_at = now()
 			WHERE id = $1`,
-			ev.ID, ev.StartsAt, ev.Category, ev.Gender, ev.MaxPlayers, ev.Location,
+			ev.ID, ev.StartsAt, ev.Category, ev.Gender, ev.MaxPlayers, ev.Venue.ID,
 			ev.Description, ev.Status, ev.CancelReason)
 		if err != nil {
 			return fmt.Errorf("atualizar evento: %w", err)

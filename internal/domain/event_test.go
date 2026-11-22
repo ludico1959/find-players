@@ -18,7 +18,7 @@ func validEventInput() EventInput {
 		Category:   CategoryC,
 		Gender:     EventLivre,
 		MaxPlayers: 4,
-		Location:   "Arena Praia Clube",
+		VenueID:    "arena-praia-clube",
 	}
 }
 
@@ -47,13 +47,13 @@ func assertFieldError(t *testing.T, err error, field string) {
 
 func TestEventInput_Validate_OK(t *testing.T) {
 	in := validEventInput()
-	in.Location = "  Arena  "
+	in.VenueID = "  arena-centro  "
 	in.Description = ptr("   ")
 	if err := in.Validate(now); err != nil {
 		t.Fatalf("erro inesperado: %v", err)
 	}
-	if in.Location != "Arena" {
-		t.Errorf("local não normalizado: %q", in.Location)
+	if in.VenueID != "arena-centro" {
+		t.Errorf("local não normalizado: %q", in.VenueID)
 	}
 	if in.Description != nil {
 		t.Errorf("descrição em branco deveria virar nil")
@@ -75,8 +75,10 @@ func TestEventInput_Validate_Errors(t *testing.T) {
 		{"65 jogadores", func(in *EventInput) { in.MaxPlayers = 65 }, "max_players"},
 		{"misto ímpar", func(in *EventInput) { in.Gender = EventMisto; in.MaxPlayers = 5 }, "max_players"},
 		{"misto com 2 (uma dupla só)", func(in *EventInput) { in.Gender = EventMisto; in.MaxPlayers = 2 }, "max_players"},
-		{"sem local", func(in *EventInput) { in.Location = "  " }, "location"},
-		{"local longo", func(in *EventInput) { in.Location = strings.Repeat("x", 201) }, "location"},
+		{"sem local", func(in *EventInput) { in.VenueID = "  " }, "venue_id"},
+		{"local com formato inválido", func(in *EventInput) { in.VenueID = "Arena Centro" }, "venue_id"},
+		{"local longo", func(in *EventInput) { in.VenueID = strings.Repeat("x", 65) }, "venue_id"},
+		{"local com caractere nulo", func(in *EventInput) { in.VenueID = "arena\x00" }, "venue_id"},
 		{"descrição longa", func(in *EventInput) { in.Description = ptr(strings.Repeat("x", 1001)) }, "description"},
 	}
 	for _, tt := range tests {

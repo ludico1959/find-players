@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -41,7 +42,7 @@ func (r *UserRepository) Create(ctx context.Context, u *domain.User) error {
 }
 
 // Contas excluídas (deleted_at preenchido) nunca são retornadas.
-const selectUser = `SELECT id, name, email, password_hash, gender, category, created_at FROM users WHERE deleted_at IS NULL`
+const selectUser = `SELECT id, name, email, password_hash, gender, category, created_at, password_changed_at FROM users WHERE deleted_at IS NULL`
 
 func (r *UserRepository) FindByEmail(ctx context.Context, email string) (domain.User, error) {
 	return r.findOne(ctx, selectUser+` AND lower(email) = lower($1)`, email)
@@ -64,10 +65,10 @@ func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
 	return nil
 }
 
-func (r *UserRepository) UpdatePassword(ctx context.Context, id, passwordHash string) error {
+func (r *UserRepository) UpdatePassword(ctx context.Context, id, passwordHash string, changedAt time.Time) error {
 	tag, err := r.pool.Exec(ctx, `
-		UPDATE users SET password_hash = $2, updated_at = now()
-		WHERE id = $1 AND deleted_at IS NULL`, id, passwordHash)
+		UPDATE users SET password_hash = $2, password_changed_at = $3, updated_at = now()
+		WHERE id = $1 AND deleted_at IS NULL`, id, passwordHash, changedAt)
 	if err != nil {
 		return fmt.Errorf("atualizar senha: %w", err)
 	}
@@ -100,15 +101,22 @@ func (r *UserRepository) Anonymize(ctx context.Context, id string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM waitlist WHERE user_id = $1`, id); err != nil {
 			return fmt.Errorf("remover listas de espera: %w", err)
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM password_resets WHERE user_id = $1`, id); err != nil {
+			return fmt.Errorf("remover pedidos de recuperação: %w", err)
+		}
 		return nil
 	})
 }
 
 func (r *UserRepository) findOne(ctx context.Context, query string, arg any) (domain.User, error) {
 	var u domain.User
+	var changed *time.Time
 	err := r.pool.QueryRow(ctx, query, arg).Scan(
-		&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Gender, &u.Category, &u.CreatedAt,
+		&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Gender, &u.Category, &u.CreatedAt, &changed,
 	)
+	if changed != nil {
+		u.PasswordChangedAt = *changed
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}

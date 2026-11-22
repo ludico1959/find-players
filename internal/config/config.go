@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -22,6 +23,19 @@ type Config struct {
 	Location *time.Location
 	// BcryptCost: 0 = padrão do bcrypt (10). Testes usam o mínimo para rodar rápido.
 	BcryptCost int
+
+	// MailDriver: "smtp" envia de verdade; "log" só registra no log (dev/testes).
+	MailDriver   string
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+
+	// AuthAttemptLimit: tentativas que falharam (login, recuperação) por IP a cada 15 min; 0 desativa.
+	AuthAttemptLimit int
+	// TrustProxy: a API está atrás de um proxy reverso; o IP do cliente vem de X-Forwarded-For.
+	TrustProxy bool
 }
 
 func Load() (Config, error) {
@@ -54,6 +68,31 @@ func Load() (Config, error) {
 	tz := getEnv("APP_TIMEZONE", "America/Sao_Paulo")
 	if cfg.Location, err = time.LoadLocation(tz); err != nil {
 		return Config{}, fmt.Errorf("APP_TIMEZONE inválido: %w", err)
+	}
+
+	cfg.MailDriver = getEnv("MAIL_DRIVER", "smtp")
+	switch cfg.MailDriver {
+	case "log":
+	case "smtp":
+		cfg.SMTPHost = os.Getenv("SMTP_HOST")
+		cfg.SMTPUsername = os.Getenv("SMTP_USERNAME")
+		cfg.SMTPPassword = os.Getenv("SMTP_PASSWORD")
+		cfg.SMTPFrom = os.Getenv("SMTP_FROM")
+		if cfg.SMTPHost == "" || cfg.SMTPFrom == "" {
+			return Config{}, fmt.Errorf("com MAIL_DRIVER=smtp, SMTP_HOST e SMTP_FROM são obrigatórios (ou use MAIL_DRIVER=log em desenvolvimento)")
+		}
+		if cfg.SMTPPort, err = strconv.Atoi(getEnv("SMTP_PORT", "587")); err != nil || cfg.SMTPPort <= 0 || cfg.SMTPPort > 65535 {
+			return Config{}, fmt.Errorf("SMTP_PORT inválido")
+		}
+	default:
+		return Config{}, fmt.Errorf("MAIL_DRIVER deve ser 'smtp' ou 'log'")
+	}
+
+	if cfg.AuthAttemptLimit, err = strconv.Atoi(getEnv("AUTH_ATTEMPT_LIMIT", "20")); err != nil || cfg.AuthAttemptLimit < 0 {
+		return Config{}, fmt.Errorf("AUTH_ATTEMPT_LIMIT deve ser um número >= 0 (0 desativa)")
+	}
+	if cfg.TrustProxy, err = strconv.ParseBool(getEnv("TRUST_PROXY", "false")); err != nil {
+		return Config{}, fmt.Errorf("TRUST_PROXY deve ser true ou false")
 	}
 	return cfg, nil
 }

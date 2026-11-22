@@ -45,6 +45,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidCredentials, http.StatusUnauthorized, "invalid_credentials"},
 	{domain.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
 	{domain.ErrForbidden, http.StatusForbidden, "forbidden"},
+	{domain.ErrInvalidResetCode, http.StatusBadRequest, "invalid_reset_code"},
 	{domain.ErrNotFound, http.StatusNotFound, "not_found"},
 	{domain.ErrEventCancelled, http.StatusConflict, "event_cancelled"},
 	{domain.ErrEventStarted, http.StatusConflict, "event_started"},

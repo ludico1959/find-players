@@ -13,6 +13,7 @@ var (
 	ErrInvalidCredentials = errors.New("email ou senha inválidos")
 	ErrUnauthorized       = errors.New("não autenticado")
 	ErrForbidden          = errors.New("sem permissão")
+	ErrInvalidResetCode   = errors.New("código inválido ou expirado; peça um novo")
 
 	ErrEventCancelled      = errors.New("evento cancelado")
 	ErrEventStarted        = errors.New("evento já começou")

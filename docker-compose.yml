@@ -32,13 +32,25 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_URL: "postgres://${POSTGRES_USER:-findplayers}:${POSTGRES_PASSWORD:-findplayers}@db:5432/${POSTGRES_DB:-findplayers}?sslmode=disable"
-      # Valor padrão só para desenvolvimento. Em produção, defina JWT_SECRET no .env.
-      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+      # Sem valor padrão de propósito: um segredo conhecido permitiria forjar tokens.
+      # Gere no .env com: openssl rand -hex 32 (veja o README).
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no arquivo .env (veja o README)}
       JWT_TTL: ${JWT_TTL:-168h}
       # expo = envia de verdade | log = só mostra no log (docker compose logs api)
       PUSH_DRIVER: ${PUSH_DRIVER:-expo}
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
+      # smtp = envia de verdade (exige SMTP_HOST e SMTP_FROM) | log = só mostra no log
+      MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Tentativas que falharam (login, recuperação de senha) por IP a cada 15 min; 0 desativa
+      AUTH_ATTEMPT_LIMIT: ${AUTH_ATTEMPT_LIMIT:-20}
+      # true só se a API estiver atrás de um proxy reverso (Caddy, Nginx)
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:

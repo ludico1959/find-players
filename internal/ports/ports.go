@@ -8,6 +8,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"find-players/internal/domain"
 )
@@ -22,10 +23,37 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id string) (domain.User, error)
 	// Update persiste nome, gênero e categoria.
 	Update(ctx context.Context, u domain.User) error
-	UpdatePassword(ctx context.Context, id, passwordHash string) error
+	// UpdatePassword grava o novo hash e a data da troca (User.PasswordChangedAt).
+	// changedAt vem do relógio da aplicação, o mesmo usado para emitir tokens.
+	UpdatePassword(ctx context.Context, id, passwordHash string, changedAt time.Time) error
 	// Anonymize remove os dados pessoais da conta (exclusão, LGPD), seus tokens de push
 	// e suas entradas em listas de espera. O registro é mantido para o histórico de jogos.
 	Anonymize(ctx context.Context, id string) error
+}
+
+// VenueRepository lê os locais pré-cadastrados (a lista é mantida por migrações).
+type VenueRepository interface {
+	// List retorna os locais ativos, em ordem alfabética.
+	List(ctx context.Context) ([]domain.Venue, error)
+	// FindByID retorna o local (ativo ou não) ou domain.ErrNotFound.
+	FindByID(ctx context.Context, id string) (domain.Venue, error)
+}
+
+// PasswordResetRepository guarda os pedidos de recuperação de senha (um ativo por usuário).
+type PasswordResetRepository interface {
+	// Find retorna o pedido do usuário ou domain.ErrNotFound.
+	Find(ctx context.Context, userID string) (domain.PasswordReset, error)
+	// Save cria o pedido ou substitui o anterior (zerando as tentativas).
+	Save(ctx context.Context, p domain.PasswordReset) error
+	// UseAttempt conta uma tentativa de forma atômica e retorna o pedido. Retorna
+	// domain.ErrNotFound se não houver pedido ou se as maxAttempts já foram usadas.
+	UseAttempt(ctx context.Context, userID string, maxAttempts int) (domain.PasswordReset, error)
+	Delete(ctx context.Context, userID string) error
+}
+
+// Mailer envia emails (ex.: código de recuperação de senha).
+type Mailer interface {
+	Send(ctx context.Context, msg domain.Email) error
 }
 
 // EventRepository persiste eventos, inscrições e listas de espera.
@@ -87,6 +115,7 @@ type PasswordHasher interface {
 // TokenIssuer emite e valida tokens de acesso.
 type TokenIssuer interface {
 	Issue(userID string) (string, error)
-	// Parse valida o token e retorna o ID do usuário. Retorna domain.ErrUnauthorized se inválido.
-	Parse(token string) (string, error)
+	// Parse valida o token e retorna o ID do usuário e a data de emissão.
+	// Retorna domain.ErrUnauthorized se inválido.
+	Parse(token string) (userID string, issuedAt time.Time, err error)
 }

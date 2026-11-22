@@ -16,6 +16,8 @@ const (
 	EventLivre     EventGender = "livre"     // sem restrição
 )
 
+var EventGenders = []EventGender{EventMasculino, EventFeminino, EventMisto, EventLivre}
+
 func (g EventGender) Valid() bool {
 	switch g {
 	case EventMasculino, EventFeminino, EventMisto, EventLivre:
@@ -48,7 +50,6 @@ const (
 	MinPlayers           = 2
 	MaxPlayers           = 64
 	MinPlayersMisto      = 4 // duas duplas
-	LocationMaxLength    = 200
 	DescriptionMaxLength = 1000
 )
 
@@ -60,7 +61,7 @@ type Event struct {
 	Category     Category
 	Gender       EventGender
 	MaxPlayers   int
-	Location     string
+	Venue        Venue // local pré-cadastrado (preenchido pelo repositório)
 	Description  *string
 	Status       EventStatus
 	CancelReason *string
@@ -153,13 +154,13 @@ type EventInput struct {
 	Category    Category
 	Gender      EventGender
 	MaxPlayers  int
-	Location    string
+	VenueID     string // um dos locais pré-cadastrados (GET /venues)
 	Description *string
 }
 
 // Validate normaliza e valida os campos. now é injetado para facilitar os testes.
 func (in *EventInput) Validate(now time.Time) error {
-	in.Location = strings.TrimSpace(in.Location)
+	in.VenueID = strings.TrimSpace(in.VenueID)
 	if in.Description != nil {
 		d := strings.TrimSpace(*in.Description)
 		if d == "" {
@@ -192,13 +193,12 @@ func (in *EventInput) Validate(now time.Time) error {
 		v.add("max_players", "no misto deve ser par e no mínimo 4 (duplas de 1 homem + 1 mulher)")
 	}
 
-	switch n := utf8.RuneCountInString(in.Location); {
-	case n == 0:
-		v.add("location", "obrigatório")
-	case n > LocationMaxLength:
-		v.add("location", "deve ter no máximo 200 caracteres")
-	case HasControlChars(in.Location, false):
-		v.add("location", invalidTextMsg)
+	// O formato é conferido aqui; se o local existe e está ativo, a camada de aplicação confere.
+	switch {
+	case in.VenueID == "":
+		v.add("venue_id", "obrigatório")
+	case !ValidVenueID(in.VenueID):
+		v.add("venue_id", VenueNotFoundMsg)
 	}
 
 	if in.Description != nil {
@@ -248,7 +248,9 @@ func (e *Event) Apply(in EventInput) error {
 	e.Category = in.Category
 	e.Gender = in.Gender
 	e.MaxPlayers = in.MaxPlayers
-	e.Location = in.Location
+	if e.Venue.ID != in.VenueID {
+		e.Venue = Venue{ID: in.VenueID} // os demais dados são recarregados do banco
+	}
 	e.Description = in.Description
 	return nil
 }
@@ -262,14 +264,41 @@ type EventFilter struct {
 	CreatorID        string      // opcional: eventos criados por este usuário
 	ParticipantID    string      // opcional: eventos em que este usuário está inscrito
 	WaitlistUserID   string      // opcional: eventos em que este usuário está na lista de espera
+	VenueID          string      // opcional: eventos neste local
 	IncludeCancelled bool
 	ViewerID         string // preenche Event.ViewerRegistered
+
+	// Query: texto buscado no nome, bairro e cidade do local e na descrição (sem diferenciar maiúsculas e acentos).
+	Query string
+	// OnlyEligible: só eventos cujo gênero e categoria aceitam o ViewerID. A camada de
+	// aplicação traduz isso em Genders/Categories com RestrictTo.
+	OnlyEligible bool
+	Genders      []EventGender // opcional: o evento deve ter um destes gêneros
+	Categories   []Category    // opcional: o evento deve ter uma destas categorias
+	// Limit: máximo de eventos retornados (0 = sem limite).
+	Limit int
 }
 
 const (
 	DefaultListRange = 31 * 24 * time.Hour
 	MaxListRange     = 93 * 24 * time.Hour
+	// MaxListResults: o calendário devolve no máximo esta quantidade; acima disso a
+	// resposta indica "truncated" e o app deve pedir um intervalo menor ou filtrar.
+	MaxListResults = 500
+	QueryMaxLength = 100
 )
+
+// RestrictTo limita a busca aos eventos em que u pode jogar (gênero e categoria).
+// Eventos lotados continuam na lista: dá para entrar na lista de espera.
+func (f *EventFilter) RestrictTo(u User) {
+	f.Genders = nil
+	for _, g := range EventGenders {
+		if g.Allows(u.Gender) {
+			f.Genders = append(f.Genders, g)
+		}
+	}
+	f.Categories = u.Category.PlayableEvents()
+}
 
 // Normalize aplica valores padrão e valida o filtro.
 func (f *EventFilter) Normalize(now time.Time) error {
@@ -291,6 +320,16 @@ func (f *EventFilter) Normalize(now time.Time) error {
 	}
 	if f.Gender != "" && !f.Gender.Valid() {
 		v.add("gender", "valor inválido")
+	}
+	if f.VenueID != "" && !ValidVenueID(f.VenueID) {
+		v.add("venue_id", "valor inválido")
+	}
+	f.Query = strings.TrimSpace(f.Query)
+	switch {
+	case utf8.RuneCountInString(f.Query) > QueryMaxLength:
+		v.add("q", "deve ter no máximo 100 caracteres")
+	case HasControlChars(f.Query, false):
+		v.add("q", invalidTextMsg)
 	}
 	return v.err()
 }

@@ -61,12 +61,13 @@ func (r *fakeUserRepo) Update(_ context.Context, u domain.User) error {
 	return nil
 }
 
-func (r *fakeUserRepo) UpdatePassword(_ context.Context, id, hash string) error {
+func (r *fakeUserRepo) UpdatePassword(_ context.Context, id, hash string, changedAt time.Time) error {
 	u, ok := r.byID[id]
 	if !ok {
 		return domain.ErrNotFound
 	}
 	u.PasswordHash = hash
+	u.PasswordChangedAt = changedAt
 	r.byID[id] = u
 	return nil
 }
@@ -91,14 +92,15 @@ func (h *fakeHasher) Compare(hash, p string) error {
 	return nil
 }
 
+// fakeTokens emite "token:<id>"; Parse considera o token emitido agora.
 type fakeTokens struct{}
 
 func (fakeTokens) Issue(id string) (string, error) { return "token:" + id, nil }
-func (fakeTokens) Parse(tok string) (string, error) {
+func (fakeTokens) Parse(tok string) (string, time.Time, error) {
 	if len(tok) > 6 && tok[:6] == "token:" {
-		return tok[6:], nil
+		return tok[6:], time.Now(), nil
 	}
-	return "", domain.ErrUnauthorized
+	return "", time.Time{}, domain.ErrUnauthorized
 }
 
 func newService(t *testing.T) (*AuthService, *fakeUserRepo, *fakeHasher) {
