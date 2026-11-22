@@ -1,4 +1,4 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -120,17 +120,16 @@ export default function GamesScreen() {
             Olá, {firstName}! Encontre um jogo com vaga.
           </ThemedText>
         </View>
-        <Link href="/novo-jogo" asChild>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.create,
-              { backgroundColor: theme.accent },
-              pressed && styles.pressed,
-            ]}>
-            <Text style={[styles.createText, { color: theme.onAccent }]}>+ Criar jogo</Text>
-          </Pressable>
-        </Link>
+        <Pressable
+          onPress={() => router.push('/novo-jogo')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.create,
+            { backgroundColor: theme.accent },
+            pressed && styles.pressed,
+          ]}>
+          <Text style={[styles.createText, { color: theme.onAccent }]}>+ Criar jogo</Text>
+        </Pressable>
       </View>
 
       <TextInput

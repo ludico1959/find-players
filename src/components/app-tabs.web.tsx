@@ -22,6 +22,9 @@ export default function AppTabs() {
           <TabTrigger name="index" href="/" asChild>
             <TabButton>Jogos</TabButton>
           </TabTrigger>
+          <TabTrigger name="meus-jogos" href="/meus-jogos" asChild>
+            <TabButton>Meus jogos</TabButton>
+          </TabTrigger>
           <TabTrigger name="perfil" href="/perfil" asChild>
             <TabButton>Perfil</TabButton>
           </TabTrigger>

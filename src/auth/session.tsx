@@ -34,6 +34,8 @@ type Session = {
   signOut: () => Promise<void>;
   /** Atualiza os dados do usuário em memória (ex.: depois de editar o perfil). */
   setUser: (user: User) => void;
+  /** Troca o token salvo (a API devolve um novo ao trocar a senha). */
+  replaceToken: (token: string) => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -99,6 +101,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
       signUp: async (input) => start(await api<AuthResponse>('POST', '/auth/register', input)),
       signOut: clear,
       setUser,
+      replaceToken: async (token) => {
+        setToken(token);
+        await setItem(TOKEN_KEY, token);
+      },
     }),
     [user, isLoading, start, clear],
   );
