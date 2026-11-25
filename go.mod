@@ -2,6 +2,9 @@ module find-players
 
 go 1.27.4
 
+// O app (mobile/) não tem código Go, mas algumas bibliotecas do npm trazem arquivos .go.
+ignore ./mobile
+
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/getkin/kin-openapi v0.153.0

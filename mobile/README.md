@@ -1,11 +1,11 @@
 # Find Players — app
 
 App (React Native + Expo) do Find Players: encontrar parceiros e completar jogos de beach tennis.
-A API fica no repositório irmão [`find-players`](../find-players).
+A API fica na raiz deste repositório ([`../README.md`](../README.md)).
 
 ## Rodar
 
-Pré-requisitos: Node.js (via `nvm`) e a API rodando (`docker compose up -d` em `../find-players`).
+Pré-requisitos: Node.js (via `nvm`) e a API rodando (`docker compose up -d` na raiz do repositório).
 
 ```bash
 npm install
@@ -23,7 +23,7 @@ no emulador Android. Para um celular de verdade, crie `.env.local` com
 |---|---|
 | `npm run typecheck` | Verifica os tipos (TypeScript) |
 | `npm run lint` | Verifica o estilo do código |
-| `npm run api:types` | Regenera `src/api/schema.d.ts` a partir de `../find-players/api/openapi.yaml` |
+| `npm run api:types` | Regenera `src/api/schema.d.ts` a partir de `../api/openapi.yaml` |
 
 ## Tempo real e avisos
 
@@ -39,7 +39,7 @@ O app mantém uma conexão WebSocket com a API (`/ws`) enquanto o usuário está
 
 Por que não push: exige uma *development build* do Expo num Android e credenciais do
 Expo/Firebase. A API já envia push; integrá-lo ao app é trabalho futuro
-(decisão registrada em `../find-players/docs/PLANO_TCC.md`).
+(decisão registrada em `../docs/PLANO_TCC.md`).
 
 ## Organização
 

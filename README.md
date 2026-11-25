@@ -6,6 +6,8 @@ Trabalho de Conclusão de Curso (TCC) — IFRS / TADS.
 
 API em Go para organização de partidas de beach tennis. Arquitetura Ports and Adapters.
 
+O aplicativo (React Native + Expo) fica em [`mobile/`](mobile/README.md).
+
 ## Instalação e teste local
 
 ### 1. Pré-requisitos
@@ -196,6 +198,8 @@ internal/
 migrations/           migrações SQL (golang-migrate)
 scripts/smoke.sh      teste de regressão de todas as rotas
 docs/ROADMAP.md       fases, regras de negócio e decisões
+docs/diagramas/       diagramas da monografia (PNG) e os arquivos que os geram
+mobile/               aplicativo React Native + Expo (ver mobile/README.md)
 ```
 
 ## Arquitetura (Ports and Adapters)

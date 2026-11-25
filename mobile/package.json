@@ -41,7 +41,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "api:types": "npx --yes openapi-typescript@7 ../find-players/api/openapi.yaml -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts",
+    "api:types": "npx --yes openapi-typescript@7 ../api/openapi.yaml -o src/api/schema.d.ts && prettier --write src/api/schema.d.ts",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx}\""
   },

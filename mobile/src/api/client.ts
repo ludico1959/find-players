@@ -1,7 +1,7 @@
 import { API_URL } from './config';
 import type { components } from './schema';
 
-// Tipos gerados a partir de find-players/api/openapi.yaml (npm run api:types).
+// Tipos gerados a partir de api/openapi.yaml, na raiz do repositório (npm run api:types).
 export type Schemas = components['schemas'];
 export type User = Schemas['User'];
 export type AuthResponse = Schemas['AuthResponse'];
