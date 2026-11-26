@@ -210,9 +210,9 @@ Decisão: o local do jogo deixa de ser texto livre e passa a ser escolhido de um
 
 - Tabela `venues` (`id` slug estável, nome, endereço, bairro, cidade, `active`), cadastrada **só por
   migração** (não há papel de administrador). Migração `000007_venues` traz 4 **locais de exemplo**
-  (`exemplo-...`), a substituir pelos reais antes do deploy (receita no README).
+  (`exemplo-...`), desativados pela migração `000008_locais_rio_grande`, que cadastra as arenas de Rio Grande/RS.
 - `events.location` (texto) foi substituída por `events.venue_id` (FK, `ON DELETE RESTRICT`: um local
-  em uso não pode ser apagado, só desativado). Eventos antigos foram para `exemplo-arena-centro`.
+  em uso não pode ser apagado, só desativado). Eventos antigos foram para `m9-arena-do-mestre`.
 - `GET /venues`: locais ativos em ordem alfabética. Evento: entrada `venue_id`, resposta `venue {id, name,
   address, neighborhood, city}`. Local inexistente ou desativado → `422` em `venue_id`; um evento num local
   desativado continua editável, mas não dá para criar evento novo nele nem mudar um evento para ele.

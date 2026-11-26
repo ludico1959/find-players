@@ -73,7 +73,7 @@ curl -s localhost:8080/venues -H "Authorization: Bearer $TOKEN" | jq '.venues[] 
 
 # Cria um evento daqui a 3 dias, já inscrevendo a criadora
 curl -s localhost:8080/events -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"starts_at\":\"$(date -u -d '+3 days' +%Y-%m-%dT19:00:00Z)\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"join\":true}" | jq
+  -d "{\"starts_at\":\"$(date -u -d '+3 days' +%Y-%m-%dT19:00:00Z)\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\",\"join\":true}" | jq
 
 # Calendário (próximos 31 dias)
 curl -s localhost:8080/events -H "Authorization: Bearer $TOKEN" | jq '.events[] | {id, starts_at, spots_left}'
@@ -119,19 +119,18 @@ docker compose down -v             # para e apaga o banco
 ### Locais pré-cadastrados
 
 O evento não aceita endereço em texto livre: o organizador escolhe um local da lista
-(`GET /venues`), o que garante que o jogo acontece num lugar conhecido. A lista vem com
-**locais de exemplo** (nomes terminados em "(exemplo)", ids `exemplo-...`), só para desenvolvimento.
+(`GET /venues`), o que garante que o jogo acontece num lugar conhecido. A lista traz
+as arenas de Rio Grande/RS (migração `000008_locais_rio_grande`); os **locais de exemplo** da migração 7
+(ids `exemplo-...`) ficam desativados.
 
-Para cadastrar os locais reais, crie uma migração nova (ex.: `migrations/000008_locais_reais.up.sql`):
+Para cadastrar outros locais, crie uma migração nova (ex.: `migrations/000009_novos_locais.up.sql`):
 
 ```sql
 INSERT INTO venues (id, name, address, neighborhood, city) VALUES
-  ('arena-do-joao', 'Arena do João', 'Rua das Flores, 123', 'Centro', 'Porto Alegre');
--- remove os exemplos da lista (eventos existentes continuam funcionando)
-UPDATE venues SET active = false WHERE id LIKE 'exemplo-%';
+  ('arena-do-joao', 'Arena do João', 'Rua das Flores, 123', 'Centro', 'Rio Grande');
 ```
 
-e o `.down.sql` correspondente (`DELETE FROM venues WHERE id = 'arena-do-joao'; UPDATE venues SET active = true WHERE id LIKE 'exemplo-%';`).
+e o `.down.sql` correspondente (`DELETE FROM venues WHERE id = 'arena-do-joao';`).
 O `id` usa letras minúsculas, números e hífens e **não deve mudar** depois de criado (o app o
 guarda). Para tirar um local da lista, desative-o (`active = false`) em vez de apagar: os eventos
 antigos continuam nele, mas nenhum evento novo pode ser marcado ali.

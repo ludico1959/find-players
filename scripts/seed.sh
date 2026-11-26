@@ -57,24 +57,24 @@ if [ "$(api GET /me/events "$ANA" | jq '.created | length')" -gt 0 ]; then
 fi
 
 echo "== Jogos"
-E1=$(event "$ANA" 1 19:00 C misto 4 exemplo-quadras-da-praca "Misto de quinta, trazer bolas")
+E1=$(event "$ANA" 1 19:00 C misto 4 torrada-beach-sports "Misto de quinta, trazer bolas")
 join "$BRUNO" "$E1"; join "$CARLA" "$E1"; join "$DIEGO" "$E1"
 waitlist "$ELISA" "$E1"
 echo "  Misto C (Ana) — lotado, Elisa na lista de espera"
 
-E2=$(event "$BRUNO" 2 18:30 D livre 4 exemplo-arena-centro "Jogo tranquilo para iniciantes")
+E2=$(event "$BRUNO" 2 18:30 D livre 4 m9-arena-do-mestre "Jogo tranquilo para iniciantes")
 join "$ELISA" "$E2"
 echo "  Livre D (Bruno) — 2 vagas"
 
-E3=$(event "$CARLA" 3 08:00 B feminino 2 exemplo-clube-beira-mar "Treino de sábado cedo")
+E3=$(event "$CARLA" 3 08:00 B feminino 2 sunset-padel "Treino de sábado cedo")
 join "$ANA" "$E3"
 echo "  Feminino B (Carla) — lotado"
 
-E4=$(event "$FABIO" 4 17:00 A masculino 4 exemplo-areia-zona-sul "Nível avançado")
+E4=$(event "$FABIO" 4 17:00 A masculino 4 cassino-beach-sports "Nível avançado")
 join "$DIEGO" "$E4"
 echo "  Masculino A (Fábio) — 2 vagas"
 
-event "$DIEGO" 6 19:30 B livre 6 exemplo-arena-centro "Rodízio de duplas" >/dev/null
+event "$DIEGO" 6 19:30 B livre 6 rg-beach-club "Rodízio de duplas" >/dev/null
 echo "  Livre B (Diego) — 5 vagas"
 
 echo "Pronto. Entre no app com qualquer email acima e a senha $PASS."

@@ -132,7 +132,7 @@ check "token inválido" 422 .error.fields.token "token de push inválido"
 
 echo "== Locais pré-cadastrados"
 req GET /venues "$ANA"
-check "lista de locais (só ativos, em ordem)" 200 '[.venues[].id] | index("exemplo-arena-centro") != null' true '[.venues[].name] == ([.venues[].name] | sort)' true
+check "lista de locais (só ativos, em ordem)" 200 '[.venues[].id] | index("m9-arena-do-mestre") != null' true '[.venues[].name] == ([.venues[].name] | sort)' true
 req GET /venues ""
 check "lista de locais exige login" 401
 
@@ -140,12 +140,12 @@ echo "== Eventos: criação e validação"
 WHEN=$(at '+3 days 19:00')
 req POST /events "$ANA" "{\"starts_at\":\"2020-01-01T10:00:00Z\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"venue_id\":\"\"}"
 check "evento inválido" 422 '.error.fields | keys | join(",")' "max_players,starts_at,venue_id"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\",\"join\":true}"
 check "criadora C não entra em evento A" 409 .error.code category_not_allowed
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"exemplo-quadras-da-praca\",\"description\":\"Trazer bolas\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"torrada-beach-sports\",\"description\":\"Trazer bolas\",\"join\":true}"
 check "criar misto C com join" 201 .registered_count 1 '.allowed_categories | join(",")' "B,C,D" '.spots_left_by_gender.feminino' 1 .is_registered true
 MISTO=$(jq -r .id <<<"$BODY")
-check "evento traz os dados do local" 201 .venue.name "Quadras da Praça (exemplo)" .venue.city "Cidade Exemplo"
+check "evento traz os dados do local" 201 .venue.name "Torrada Beach Sports" .venue.city "Rio Grande"
 req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"arena-que-nao-existe\"}"
 check "local fora da lista" 422 .error.fields.venue_id "local não cadastrado; escolha um da lista (GET /venues)"
 req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"location\":\"Rua qualquer, 123\"}"
@@ -192,16 +192,16 @@ req DELETE /events/$MISTO/waitlist/me "$LUCAS"
 check "sair da fila sem estar nela" 409 .error.code not_waitlisted
 
 echo "== Edição"
-req PUT /events/$MISTO "$HUGO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"exemplo-arena-centro\"}"
+req PUT /events/$MISTO "$HUGO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"m9-arena-do-mestre\"}"
 check "não organizador edita" 403 .error.code forbidden
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"feminino\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"feminino\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\"}"
 check "virar feminino com homens inscritos" 422 '.error.fields.gender | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"A\",\"gender\":\"misto\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\"}"
 check "categoria A com inscritos C" 422 '.error.fields.category | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"venue_id\":\"exemplo-arena-centro\"}"
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":3,\"venue_id\":\"m9-arena-do-mestre\"}"
 check "misto ímpar" 422 '.error.fields.max_players | length > 0' true
-req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"exemplo-areia-zona-sul\"}"
-check "ampliar para 6" 200 .max_players 6 .venue.id exemplo-areia-zona-sul .venue.neighborhood "Zona Sul" .spots_left 2
+req PUT /events/$MISTO "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"misto\",\"max_players\":6,\"venue_id\":\"cassino-beach-sports\"}"
+check "ampliar para 6" 200 .max_players 6 .venue.id cassino-beach-sports .venue.neighborhood "Cassino" .spots_left 2
 
 echo "== Perfil incompatível com inscrição ativa"
 req PATCH /me "$HUGO" '{"category":"A"}'
@@ -219,12 +219,12 @@ req GET "/events?from=$FROM&to=$TO&eligible=true" "$HUGO"
 check "elegíveis: Hugo (masc. C) vê o misto C" 200 "[.events[].id] | index(\"$MISTO\") != null" true .truncated false
 req GET "/events?from=$FROM&to=$TO&eligible=true" "$EDU"
 check "elegíveis: Edu (cat. E) não vê o misto C" 200 "[.events[].id] | index(\"$MISTO\") != null" false
-req GET "/events?from=$FROM&to=$TO&q=zona%20S%C3%9AL" "$EDU"
-check "busca no local sem diferenciar acento/maiúscula (\"zona SÚL\" → Areia Zona Sul)" 200 "[.events[].id] | index(\"$MISTO\") != null" true
+req GET "/events?from=$FROM&to=$TO&q=C%C3%81SSINO%20beach" "$EDU"
+check "busca no local sem diferenciar acento/maiúscula (\"CÁSSINO beach\" → Cassino Beach Sports)" 200 "[.events[].id] | index(\"$MISTO\") != null" true
 req GET "/events?from=$FROM&to=$TO&q=nao-existe-$R" "$EDU"
 check "busca sem resultado" 200 '.events | length' 0
-req GET "/events?from=$FROM&to=$TO&venue_id=exemplo-areia-zona-sul" "$EDU"
-check "filtro por local" 200 "[.events[].id] | index(\"$MISTO\") != null" true "[.events[].venue.id] | unique | join(\",\")" exemplo-areia-zona-sul
+req GET "/events?from=$FROM&to=$TO&venue_id=cassino-beach-sports" "$EDU"
+check "filtro por local" 200 "[.events[].id] | index(\"$MISTO\") != null" true "[.events[].venue.id] | unique | join(\",\")" cassino-beach-sports
 req GET "/events?eligible=sim" "$EDU"
 check "eligible inválido" 400 .error.fields.eligible "use true ou false"
 req GET "/events?from=amanha" "$EDU"
@@ -242,7 +242,7 @@ check "Maria desiste (>2h antes)" 204
 req DELETE /events/$MISTO/registrations/me "$MARIA"
 check "desistir sem estar inscrita" 409 .error.code not_registered
 SOON=$(at '+90 minutes')
-req POST /events "$ANA" "{\"starts_at\":\"$SOON\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\"}"
+req POST /events "$ANA" "{\"starts_at\":\"$SOON\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\"}"
 check "evento em 1h30" 201
 SOONID=$(jq -r .id <<<"$BODY")
 req POST /events/$SOONID/registrations "$HUGO"
@@ -270,10 +270,10 @@ check "cancelado some do calendário" 200 "[.events[].id] | index(\"$MISTO\")" n
 
 echo "== Exclusão de conta"
 CAIO=$(register Caio masculino C); DUDA=$(register Duda masculino C)
-req POST /events "$CAIO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"exemplo-clube-beira-mar\",\"join\":true}"
+req POST /events "$CAIO" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"sunset-padel\",\"join\":true}"
 CAIOEV=$(jq -r .id <<<"$BODY")
 req POST /events/$CAIOEV/registrations "$DUDA"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"exemplo-clube-beira-mar\",\"join\":true}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":2,\"venue_id\":\"sunset-padel\",\"join\":true}"
 ANAEV=$(jq -r .id <<<"$BODY")
 req POST /events/$ANAEV/registrations "$CAIO"
 req POST /events/$ANAEV/waitlist "$DUDA"
@@ -302,7 +302,7 @@ req POST /auth/login "" '{"email":"ana\u0000@x.com","password":"senhaforte1"}'
 check "login com nulo no email" 401 .error.code invalid_credentials
 req PATCH /me "$ANA" '{"name":"Ana\u0000"}'
 check "nome com nulo" 422 .error.fields.name "contém caracteres inválidos"
-req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"exemplo-arena-centro\",\"description\":\"b\\u0000\"}"
+req POST /events "$ANA" "{\"starts_at\":\"$WHEN\",\"category\":\"C\",\"gender\":\"livre\",\"max_players\":4,\"venue_id\":\"m9-arena-do-mestre\",\"description\":\"b\\u0000\"}"
 check "descrição com nulo" 422 '.error.fields | keys | join(",")' "description"
 req PUT /me/push-tokens "$ANA" '{"token":"ExponentPushToken[a\u0000]"}'
 check "token de push com nulo" 422 .error.code validation_error

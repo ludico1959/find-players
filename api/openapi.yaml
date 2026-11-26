@@ -324,7 +324,7 @@ paths:
         - name: venue_id
           in: query
           description: Só eventos neste local (ID de `GET /venues`).
-          schema: { type: string, example: exemplo-arena-centro }
+          schema: { type: string, example: m9-arena-do-mestre }
       responses:
         "200":
           description: Eventos
@@ -731,11 +731,11 @@ components:
       type: object
       required: [id, name, address, neighborhood, city]
       properties:
-        id: { type: string, example: exemplo-arena-centro, description: Identificador estável do local (use em `venue_id`) }
-        name: { type: string, example: Arena Centro (exemplo) }
-        address: { type: string, example: "Rua Exemplo, 100" }
+        id: { type: string, example: m9-arena-do-mestre, description: Identificador estável do local (use em `venue_id`) }
+        name: { type: string, example: M9 Arena do Mestre }
+        address: { type: string, example: "Rua Aquidaban, 736" }
         neighborhood: { type: string, example: Centro }
-        city: { type: string, example: Cidade Exemplo }
+        city: { type: string, example: Rio Grande }
 
     VenueList:
       type: object
@@ -759,7 +759,7 @@ components:
           pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
           maxLength: 64
           description: ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-          example: exemplo-arena-centro
+          example: m9-arena-do-mestre
         description: { type: string, nullable: true, maxLength: 1000, example: Trazer bolas }
 
     CreateEventRequest:
@@ -776,7 +776,7 @@ components:
           pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
           maxLength: 64
           description: ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-          example: exemplo-arena-centro
+          example: m9-arena-do-mestre
         description: { type: string, nullable: true, maxLength: 1000 }
         join: { type: boolean, default: false, description: Inscreve o criador como jogador }
 

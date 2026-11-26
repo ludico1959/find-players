@@ -298,16 +298,16 @@ func TestContract_AllRoutesMatchOpenAPI(t *testing.T) {
 
 	// Eventos
 	c.call("POST", "/events", ana, map[string]any{"starts_at": "2020-01-01T10:00:00Z", "category": "C",
-		"gender": "misto", "max_players": 4, "venue_id": "exemplo-arena-centro"}, 422, true)
+		"gender": "misto", "max_players": 4, "venue_id": "m9-arena-do-mestre"}, 422, true)
 	c.call("POST", "/events", ana, map[string]any{"starts_at": when, "category": "A", "gender": "livre",
-		"max_players": 4, "venue_id": "exemplo-arena-centro", "join": true}, 409, true)
+		"max_players": 4, "venue_id": "m9-arena-do-mestre", "join": true}, 409, true)
 	ev := c.call("POST", "/events", ana, map[string]any{"starts_at": when, "category": "C", "gender": "misto",
-		"max_players": 4, "venue_id": "exemplo-quadras-da-praca", "description": "Trazer bolas", "join": true}, 201, true)
+		"max_players": 4, "venue_id": "torrada-beach-sports", "description": "Trazer bolas", "join": true}, 201, true)
 	id := ev["id"].(string)
 	c.call("GET", "/events", ana, nil, 200, true)
 	c.call("GET", "/events?gender=misto&category=C", ana, nil, 200, true)
 	c.call("GET", "/events?eligible=true&q=arena", ana, nil, 200, true)
-	c.call("GET", "/events?venue_id=exemplo-quadras-da-praca&q=praca", ana, nil, 200, true)
+	c.call("GET", "/events?venue_id=torrada-beach-sports&q=torrada", ana, nil, 200, true)
 	c.call("GET", "/venues", ana, nil, 200, true)
 	c.call("GET", "/venues", "", nil, 401, false)
 	c.call("POST", "/events", ana, map[string]any{"starts_at": when, "category": "C", "gender": "livre",
@@ -337,9 +337,9 @@ func TestContract_AllRoutesMatchOpenAPI(t *testing.T) {
 	c.call("DELETE", "/events/"+id+"/waitlist/me", pedro, nil, 204, true)
 
 	// Edição
-	upd := map[string]any{"starts_at": when, "category": "C", "gender": "misto", "max_players": 6, "venue_id": "exemplo-areia-zona-sul"}
+	upd := map[string]any{"starts_at": when, "category": "C", "gender": "misto", "max_players": 6, "venue_id": "cassino-beach-sports"}
 	c.call("PUT", "/events/"+id, hugo, upd, 403, true)
-	upd2 := map[string]any{"starts_at": when, "category": "C", "gender": "feminino", "max_players": 4, "venue_id": "exemplo-arena-centro"}
+	upd2 := map[string]any{"starts_at": when, "category": "C", "gender": "feminino", "max_players": 4, "venue_id": "m9-arena-do-mestre"}
 	c.call("PUT", "/events/"+id, ana, upd2, 422, true)
 	c.call("PUT", "/events/"+id, ana, upd, 200, true)
 
@@ -347,7 +347,7 @@ func TestContract_AllRoutesMatchOpenAPI(t *testing.T) {
 	c.call("DELETE", "/events/"+id+"/registrations/me", maria, nil, 204, true)
 	c.call("DELETE", "/events/"+id+"/registrations/me", maria, nil, 409, true)
 	soonEv := c.call("POST", "/events", ana, map[string]any{"starts_at": soon, "category": "C", "gender": "livre",
-		"max_players": 4, "venue_id": "exemplo-arena-centro"}, 201, true)
+		"max_players": 4, "venue_id": "m9-arena-do-mestre"}, 201, true)
 	c.call("POST", "/events/"+soonEv["id"].(string)+"/registrations", hugo, nil, 201, true)
 	c.call("DELETE", "/events/"+soonEv["id"].(string)+"/registrations/me", hugo, nil, 409, true)
 

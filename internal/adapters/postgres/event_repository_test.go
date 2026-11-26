@@ -64,7 +64,7 @@ func TestIntegration_ConcurrentJoins_NeverOverbook(t *testing.T) {
 		Category:   domain.CategoryC,
 		Gender:     domain.EventMisto,
 		MaxPlayers: 4,
-		VenueID:    "exemplo-arena-centro",
+		VenueID:    "m9-arena-do-mestre",
 	}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestIntegration_ListFilters(t *testing.T) {
 	base := time.Now().Add(72 * time.Hour).Truncate(time.Second)
 	mk := func(offset time.Duration, g domain.EventGender, cat domain.Category) domain.Event {
 		ev, err := svc.Create(ctx, creator.ID, domain.EventInput{
-			StartsAt: base.Add(offset), Category: cat, Gender: g, MaxPlayers: 4, VenueID: "exemplo-arena-centro",
+			StartsAt: base.Add(offset), Category: cat, Gender: g, MaxPlayers: 4, VenueID: "m9-arena-do-mestre",
 		}, false)
 		if err != nil {
 			t.Fatal(err)
@@ -181,7 +181,7 @@ func TestIntegration_WaitlistPromotionAndAccountDeletion(t *testing.T) {
 
 	ev, err := svc.Create(ctx, org.ID, domain.EventInput{
 		StartsAt: time.Now().Add(24 * time.Hour), Category: domain.CategoryC,
-		Gender: domain.EventLivre, MaxPlayers: 2, VenueID: "exemplo-arena-centro",
+		Gender: domain.EventLivre, MaxPlayers: 2, VenueID: "m9-arena-do-mestre",
 	}, true)
 	if err != nil {
 		t.Fatal(err)

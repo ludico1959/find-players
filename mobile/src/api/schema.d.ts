@@ -1177,16 +1177,16 @@ export interface components {
     Venue: {
       /**
        * @description Identificador estável do local (use em `venue_id`)
-       * @example exemplo-arena-centro
+       * @example m9-arena-do-mestre
        */
       id: string;
-      /** @example Arena Centro (exemplo) */
+      /** @example M9 Arena do Mestre */
       name: string;
-      /** @example Rua Exemplo, 100 */
+      /** @example Rua Aquidaban, 736 */
       address: string;
       /** @example Centro */
       neighborhood: string;
-      /** @example Cidade Exemplo */
+      /** @example Rio Grande */
       city: string;
     };
     VenueList: {
@@ -1208,7 +1208,7 @@ export interface components {
       max_players: number;
       /**
        * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-       * @example exemplo-arena-centro
+       * @example m9-arena-do-mestre
        */
       venue_id: string;
       /** @example Trazer bolas */
@@ -1226,7 +1226,7 @@ export interface components {
       max_players: number;
       /**
        * @description ID de um dos locais pré-cadastrados (`GET /venues`). Local inexistente ou desativado → 422 em `venue_id`.
-       * @example exemplo-arena-centro
+       * @example m9-arena-do-mestre
        */
       venue_id: string;
       description?: string | null;
