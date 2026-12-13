@@ -2,3 +2,6 @@
 /bin/
 *.test
 coverage.out
+
+# Diagramas da monografia (ficam só no computador)
+docs/diagramas/

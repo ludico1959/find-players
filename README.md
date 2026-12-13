@@ -1,12 +1,22 @@
-# Find Players — Backend
+# Find Players
 
 [![CI](https://github.com/ludico1959/find-players/actions/workflows/ci.yml/badge.svg)](https://github.com/ludico1959/find-players/actions/workflows/ci.yml)
 
-Trabalho de Conclusão de Curso (TCC) — IFRS / TADS.
+Trabalho de Conclusão de Curso (TCC) — IFRS Campus Rio Grande / TADS.
 
-API em Go para organização de partidas de beach tennis. Arquitetura Ports and Adapters.
+Aplicativo para organizar partidas de beach tennis em Rio Grande/RS: calendário de jogos,
+inscrição de acordo com a categoria e o gênero do jogador, lista de espera com promoção
+automática e atualização das telas em tempo real.
 
-O aplicativo (React Native + Expo) fica em [`mobile/`](mobile/README.md).
+O repositório reúne as duas partes do sistema:
+
+| Parte | Onde | Tecnologias |
+|---|---|---|
+| API | raiz do repositório | Go, PostgreSQL, Docker, arquitetura Ports and Adapters |
+| Aplicativo | [`mobile/`](mobile/README.md) | React Native + Expo |
+
+A especificação OpenAPI (`api/openapi.yaml`), que define o contrato entre as duas, fica em um só
+lugar e gera tanto a documentação interativa da API quanto os tipos de dados do aplicativo.
 
 ## Instalação e teste local
 
@@ -80,6 +90,16 @@ curl -s localhost:8080/events -H "Authorization: Bearer $TOKEN" | jq '.events[] 
 ```
 
 (No macOS, troque `date -u -d '+3 days'` por `date -u -v+3d`.)
+
+**Dados de demonstração:** `scripts/seed.sh` cadastra, pela própria API, 6 jogadores e 5 jogos nos
+próximos dias (um deles lotado e com lista de espera). A senha de todos é `demo1234`.
+
+```bash
+scripts/seed.sh                    # ou: scripts/seed.sh http://localhost:PORTA
+```
+
+**Pelo Postman:** importe os arquivos da pasta `postman/` (coleção com 43 requisições e testes
+automáticos de cada resposta). O passo a passo está em [`docs/POSTMAN.md`](docs/POSTMAN.md).
 
 **Tempo real (WebSocket):** com o Go instalado, em outro terminal,
 
@@ -196,10 +216,23 @@ internal/
     dispatch/         processamento assíncrono das mudanças (push e WebSocket)
 migrations/           migrações SQL (golang-migrate)
 scripts/smoke.sh      teste de regressão de todas as rotas
-docs/ROADMAP.md       fases, regras de negócio e decisões
-docs/diagramas/       diagramas da monografia (PNG) e os arquivos que os geram
+scripts/seed.sh       dados de demonstração (jogadores e jogos)
+postman/              coleção e environment do Postman
+docs/                 documentação (ver a seção Documentação)
 mobile/               aplicativo React Native + Expo (ver mobile/README.md)
 ```
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) | como a API funciona por dentro: camadas, banco de dados, autenticação, tempo real, containers e testes |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | fases do projeto, regras de negócio e decisões |
+| [`docs/PLANO_TCC.md`](docs/PLANO_TCC.md) | plano e situação do TCC |
+| [`docs/CI.md`](docs/CI.md) | o processo de integração contínua no GitHub Actions |
+| [`docs/POSTMAN.md`](docs/POSTMAN.md) | testes manuais com a coleção do Postman |
+| [`mobile/README.md`](mobile/README.md) | instalação e execução do aplicativo |
+| `api/openapi.yaml` ou http://localhost:8080/docs | contrato da API: rotas, campos, erros e regras |
 
 ## Arquitetura (Ports and Adapters)
 
